@@ -254,7 +254,7 @@ async function checkTwitter() {
 function checkTwitterPage() {
     if (isTwitterNewLayout()) {
         for (const tweet of document.querySelectorAll<HTMLElement>(
-            '[id^="urt:"] [data-href*="/status/"], [id^="urt:conversation:"] li > div:has(> article:only-child)',
+            'li[data-index] [data-href*="/status/"], li[data-index] > div:only-of-type:has(> article)',
         )) {
             const has_media =
                 tweet?.querySelector(
@@ -366,7 +366,7 @@ function checkTwitterThumbnailNew(element: HTMLElement) {
 
 function checkTwitterMediaGrid() {
     for (const element of document.querySelectorAll<HTMLElement>(
-        isTwitterNewLayout() ? '[id^="urt:photos:"] [role="listitem"]' : '[data-testid="cellInnerDiv"] li',
+        isTwitterNewLayout() ? 'li[data-index="0"] [role="listitem"]' : '[data-testid="cellInnerDiv"] li',
     )) {
         const link = element.querySelector<HTMLAnchorElement>('a[href*="/status/"]');
         if (!link) {
