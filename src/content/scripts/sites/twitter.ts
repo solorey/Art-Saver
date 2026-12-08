@@ -325,9 +325,9 @@ function checkTwitterThumbnail(element: HTMLElement) {
 function checkTwitterThumbnailNew(element: HTMLElement) {
     let media_box = selectFirst(element, [
         // status & timeline media
-        '.gap-3.empty\\:hidden > .after\\:pointer-events-none',
+        '.gap-3.empty\\:hidden .after\\:pointer-events-none',
         // carousel media
-        '[class*="group/carousel"]',
+        '[class*="group/slides"]',
         // quote media
         '.mx-auto[style^="aspect-ratio:"]',
         // quote small media

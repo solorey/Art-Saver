@@ -71,7 +71,16 @@ var getUserInfo = async (user: User) => {
     if (!user_id) {
         throw new Error('User ID not found');
     }
-    const icon = dom.querySelector<HTMLImageElement>(`img[alt="${name}"]`)?.src;
+
+    let icon;
+    const icon_url = dom.querySelector<HTMLImageElement>(`img[alt="${name}"]`)?.src;
+    if (icon_url) {
+        const icon_response = await workFetchOk(icon_url, init);
+        icon = (await browser.runtime.sendMessage({
+            action: 'background_create_object_url',
+            blob: icon_response.body,
+        } as BackgroundMessage)) as string;
+    }
 
     const stats_values = dom
         .querySelectorAll('.elephant_babdb6 .content > div > span strong')

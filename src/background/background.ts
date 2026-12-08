@@ -753,7 +753,7 @@ async function downloadBlob(blob: Blob, path: string, cookie_store?: string) {
         conflictAction: stored_global.conflict as Browser.Downloads.FilenameConflictAction,
         saveAs: stored_global.saveAs,
     };
-    if (browser.cookies && cookie_store) {
+    if (browser.cookies && cookie_store && cookie_store !== 'firefox-private') {
         options.cookieStoreId = cookie_store;
     }
     try {

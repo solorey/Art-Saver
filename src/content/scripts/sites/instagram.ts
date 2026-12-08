@@ -66,8 +66,18 @@ var getUserInfo = async (user: User) => {
     }
     const params = new URLSearchParams({
         fb_dtsg,
-        variables: JSON.stringify({ id: user_key }),
-        doc_id: '26672929172408668',
+        variables: JSON.stringify({
+            id: user_key,
+            __relay_internal__pv__PolarisCannesGuardianExperienceEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisCASB976ProfileEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisProfileInformTreatmentBannerEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisWebSchoolsEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisProfileRingsGradientEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisDSA16EntrypointEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisRepostsConsumptionEnabledrelayprovider: false,
+            __relay_internal__pv__PolarisShortDramaEnabledrelayprovider: false,
+        }),
+        doc_id: '29367295022924226',
     });
     const init: RequestInit = {
         credentials: 'include',
@@ -129,13 +139,89 @@ async function checkInstagram() {
     }
     // main page posts
     for (const a of document.querySelectorAll<HTMLElement>('main article')) {
-        checkInstagramArticle(a);
+        checkInstagramTimelineArticle(a);
     }
     const full_page_post = 'main > div:first-child:last-child > div:has(+ div > hr)';
     const full_dialog_post = '[role="dialog"] article';
     const main_post = document.querySelector<HTMLElement>(`${full_page_post}, ${full_dialog_post}`);
     if (main_post) {
         checkInstagramPost(main_post);
+    }
+    const page = await getPageInfo();
+    if (page.page === 'reels') {
+        checkInstagramReels();
+    }
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+function instagramShortcodeFromThumbUrl(url: string) {
+    // test if snowflake id timestamp fits in expected range
+    function testIdRange(id: bigint) {
+        const max_i64 = 9223372036854775807n;
+        if (id <= 0n || id > max_i64) {
+            return false;
+        }
+
+        // instagram custom epoch: Aug 24, 2011
+        const epoch = 1314220021721n;
+        const timestamp_ms = (id >> 23n) + epoch;
+        const now_ms = BigInt(Date.now());
+
+        return timestamp_ms >= epoch && timestamp_ms <= now_ms;
+    }
+
+    const cache_key = new URL(url).searchParams.get('ig_cache_key');
+    if (!cache_key) {
+        return;
+    }
+    const code = cache_key.split('.')[0].replaceAll('-', '+').replaceAll('_', '/').replaceAll('=', '');
+    const digits = atob(code);
+    if (!/^\d+$/.test(digits)) {
+        return;
+    }
+
+    // test digit lengths from 19 down to 15
+    for (let length = 19; length >= 15; length--) {
+        if (length >= digits.length) {
+            continue;
+        }
+
+        const media_id_part = BigInt(digits.slice(0, length));
+        const user_id_part = BigInt(digits.slice(length));
+
+        if (user_id_part > 0n && testIdRange(media_id_part)) {
+            return baseEncode(media_id_part, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_');
+        }
+    }
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+function checkInstagramReels() {
+    for (const element of document.querySelectorAll<HTMLElement>(
+        'section > main [style*="--x-width:"]:has(div > img)',
+    )) {
+        const thumb_url = element.querySelector<HTMLImageElement>('img[referrerpolicy][src*="ig_cache_key"]')?.src;
+        if (!thumb_url) {
+            G_check_log.log(element, 'Thumb URL not found');
+            continue;
+        }
+        const submission = instagramShortcodeFromThumbUrl(thumb_url);
+        if (!submission) {
+            G_check_log.log(element, 'Submission not found');
+            continue;
+        }
+        const user = element
+            .querySelector<HTMLAnchorElement>('a[aria-label*="reels"][href*="/reels/"]')
+            ?.getAttribute('href')
+            ?.split('/')[1];
+        if (!user) {
+            G_check_log.log(element, 'User not found');
+            continue;
+        }
+        const info = { site: instagram_info.site, submission, user };
+        createButton(info, element, { screen: false });
     }
 }
 
@@ -170,7 +256,7 @@ function checkInstagramThumbnail(element: HTMLElement) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-function checkInstagramArticle(element: HTMLElement) {
+function checkInstagramTimelineArticle(element: HTMLElement) {
     const href = element.querySelector<HTMLAnchorElement>('a[href^="/p/"]')?.getAttribute('href');
     if (!href) {
         G_check_log.log(element, 'Link not found');
@@ -183,12 +269,11 @@ function checkInstagramArticle(element: HTMLElement) {
         return;
     }
 
-    // :nth-child(2) // image media
-    // :first-child  // video media
-    const parent =
-        element.querySelector<HTMLElement>(
-            ':scope > div > div:is(:nth-child(2), :first-child):has(+ div:last-child)',
-        ) ?? element;
+    const parent = element.querySelector<HTMLElement>(':scope > div:only-child > div:nth-last-child(2)');
+    if (!parent) {
+        G_check_log.log(element, 'Timeline media not found');
+        return;
+    }
 
     const info = { site: instagram_info.site, user, submission };
     createButton(info, parent, { screen: false });
@@ -198,12 +283,9 @@ function checkInstagramArticle(element: HTMLElement) {
 
 // main page post
 function checkInstagramPost(element: HTMLElement) {
-    const href_sel = ':is(a[href*="/p/"], a[href*="/reel/"])';
-    const href = selectFirst(element, [
-        `section + div:last-child ${href_sel}`, // full page post
-        `section + div + div:last-child ${href_sel}`, // vertical dialog post
-        `div:has(+ section) ${href_sel}`, // full dialog post
-    ])?.getAttribute('href');
+    const href = element
+        .querySelector(`:is(a[href*="/p/"], a[href*="/reel/"]):has(> span > time)`)
+        ?.getAttribute('href');
     if (!href) {
         G_check_log.log(element, 'Link not found');
         return;
@@ -216,12 +298,18 @@ function checkInstagramPost(element: HTMLElement) {
     const user = regex_result[1].toLowerCase();
     const submission = regex_result[2];
 
-    // :nth-child(2) // vertical dialog media
-    // :first-child  // full page/dialog media
-    const parent =
-        element.querySelector<HTMLElement>(
-            ':scope > div > div:is(:nth-child(2), :first-child):has(+ div:last-child)',
-        ) ?? element;
+    const parent = selectFirst(element, [
+        // small vertical dialog media
+        ':scope > div > div:nth-child(2)[style*="max-height"]',
+        // large vertical media
+        ':scope > div > div:not([class]):has(> div[tabindex])',
+        // full page/dialog media
+        ':scope > div > div:first-child:has(+ div:last-child)',
+    ]);
+    if (!parent) {
+        G_check_log.log(element, 'Post media not found');
+        return;
+    }
 
     const info = { site: instagram_info.site, user, submission };
     createButton(info, parent, { screen: false });
@@ -266,11 +354,28 @@ function baseDecode(encoded_number: string, chars: string) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+function baseEncode(number: bigint, chars: string) {
+    if (!number) {
+        return chars[0];
+    }
+
+    const code = [];
+    const base = BigInt(chars.length);
+    while (number > 0n) {
+        const remainder = Number(number % base);
+        code.push(chars[remainder]);
+        number = number / base;
+    }
+    return code.reverse().join('');
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 function getInstagramSubmissionData(submission: Submission, obj: any) {
     const user_name = obj.user.full_name;
     const user_id = obj.user.username;
 
-    const description = obj.caption.text.trim().replace(/\s+/g, ' ') ?? '';
+    const description = obj.caption?.text?.trim().replace(/\s+/g, ' ') ?? '';
 
     const date_time = timeParse(obj.taken_at * 1000);
 

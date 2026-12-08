@@ -348,6 +348,10 @@ function hasButton(parent: HTMLElement, submission: Submission) {
     if (!action_container) {
         return false;
     }
+    // remove duplicate buttons
+    for (const dupe of parent.querySelectorAll('art-saver-submission + art-saver-submission')) {
+        dupe.parentElement?.removeChild(dupe);
+    }
     // ensure container is last child
     const last_child = action_container.parentElement?.lastElementChild;
     if (last_child && action_container !== last_child) {

@@ -75,7 +75,11 @@ class ToolTip {
     }
     move(x: HTMLElement) {
         const rect = x.getBoundingClientRect();
-        const top = rect.top + window.scrollY - (this.tip?.offsetHeight ?? 0) - 1;
+        let top = rect.top + window.scrollY - (this.tip?.offsetHeight ?? 0) - 1;
+        // don't let the tooltip cross the document top
+        if (top < 0) {
+            top = rect.bottom + window.scrollY + 1;
+        }
         this.tip?.style.setProperty('top', `${Math.round(top)}px`);
         // don't let the tooltip cross the document width
         const left = Math.min(rect.left + window.scrollX, document.body.offsetWidth - (this.tip?.offsetWidth ?? 0));
@@ -241,6 +245,7 @@ class SubmissionManager {
                 button = new ErrorButton(this.info, parent, options);
                 break;
         }
+        button.container.setAttribute('data-submission', `${this.info.submission}`);
         button.update?.(this.state);
         this.buttons.push(button);
         return button;
