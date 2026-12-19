@@ -258,7 +258,17 @@ function getPixivSubmissionData(submission: Submission, obj: any) {
             .body.textContent.trim()
             .replace(/\s+/g, ' ') ?? '';
 
-    const date_time = timeParse(obj.body.uploadDate);
+    const published = new Date(obj.body.uploadDate);
+    const date_time = timeParse(published);
+
+    const tags: string[] = [];
+    for (const tag of obj.body.tags.tags) {
+        tags.push(tag.tag);
+        const en = tag.tranlation?.en;
+        if (en && !tags.includes(en)) {
+            tags.push(en);
+        }
+    }
 
     const meta: PixivSubmissionMeta = {
         site: pixiv_info.site,
@@ -268,6 +278,8 @@ function getPixivSubmissionData(submission: Submission, obj: any) {
         title,
         description,
         ...date_time,
+        published,
+        tags,
     };
 
     const info: SubmissionInfo = {
@@ -301,7 +313,7 @@ async function getPixivFileDatas(
 
     const is_ugoira = obj.body.illustType === 2;
     if (is_ugoira) {
-        progress.message('Getting ugoira meta');
+        progress.message('Getting ugoira');
         const init: RequestInit = {
             credentials: 'include',
             referrer: window.location.href,
@@ -413,8 +425,7 @@ async function getUgoira(
     }
     work_fetch.disconnect();
 
-    progress.width(100);
-    progress.message(`Creating ${type.toUpperCase()}`);
+    progress.set(`Creating ${type.toUpperCase()}`, 100);
 
     const ext = frames[0].split('.').pop() ?? '';
 

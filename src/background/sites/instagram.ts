@@ -15,28 +15,35 @@ const instagram_info: SiteInfo = {
     id_type: 'string',
 };
 
-class InstagramUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const instagram_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type InstagramUserFolder = typeof instagram_metas_user_folder;
 
-class InstagramFile extends InstagramUserFolder {
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const instagram_metas_file = {
+    ...instagram_metas_user_folder,
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    YYYY: '',
+    MM: '',
+    DD: '',
+    hh: '',
+    mm: '',
+    ss: '',
+    tags: [''],
+} satisfies PartialMetas;
+type InstagramFile = typeof instagram_metas_file;
 
-class InstagramMultiple extends InstagramFile {
-    page = '';
-}
+const instagram_metas_multiple = {
+    ...instagram_metas_file,
+    page: '',
+} satisfies PartialMetas;
+type InstagramMultiple = typeof instagram_metas_multiple;
 
 const instagram_form = {
     enabled: {
@@ -48,19 +55,19 @@ const instagram_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new InstagramUserFolder()),
+        metas: instagram_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userId}/{submissionId}_by_{userName}.{ext}',
-        metas: Object.keys(new InstagramFile()),
+        metas: instagram_metas_file,
     },
     multiple: {
         type: 'textarea',
         label: 'Save multiple files as',
         default: 'Saved/{site}/{userId}/{submissionId}/{submissionId}_{page}_by_{userName}.{ext}',
-        metas: Object.keys(new InstagramMultiple()),
+        metas: instagram_metas_multiple,
     },
 } satisfies SiteForm;
 type InstagramOptionsValues = SiteOptions<typeof instagram_form>;

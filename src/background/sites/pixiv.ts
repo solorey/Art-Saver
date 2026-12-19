@@ -15,29 +15,36 @@ const pixiv_info: SiteInfo = {
     id_type: 'number',
 };
 
-class PixivUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const pixiv_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type PixivUserFolder = typeof pixiv_metas_user_folder;
 
-class PixivFile extends PixivUserFolder {
-    title = '';
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const pixiv_metas_file = {
+    ...pixiv_metas_user_folder,
+    title: '',
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    YYYY: '',
+    MM: '',
+    DD: '',
+    hh: '',
+    mm: '',
+    ss: '',
+    tags: [''],
+} satisfies PartialMetas;
+type PixivFile = typeof pixiv_metas_file;
 
-class PixivMultiple extends PixivFile {
-    page = '';
-}
+const pixiv_metas_multiple = {
+    ...pixiv_metas_file,
+    page: '',
+} satisfies PartialMetas;
+type PixivMultiple = typeof pixiv_metas_multiple;
 
 const pixiv_form = {
     enabled: {
@@ -49,20 +56,20 @@ const pixiv_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userName}_{userId}/',
-        metas: Object.keys(new PixivUserFolder()),
+        metas: pixiv_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userName}_{userId}/{submissionId}_{title}_by_{userName}.{ext}',
-        metas: Object.keys(new PixivFile()),
+        metas: pixiv_metas_file,
     },
     multiple: {
         type: 'textarea',
         label: 'Save multiple files as',
         default:
             'Saved/{site}/{userName}_{userId}/{submissionId}_{title}/{submissionId}_{title}_{page}_by_{userName}.{ext}',
-        metas: Object.keys(new PixivMultiple()),
+        metas: pixiv_metas_multiple,
     },
     ugoira: {
         type: 'select',

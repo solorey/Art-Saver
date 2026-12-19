@@ -141,7 +141,7 @@ function sortSiteUsers(site: Site, users: User[]) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function sortSiteSubmissions(site: Site, submissions: Submission[]) {
-    if (site === 'twitter' || site === 'baraag') {
+    if (site === 'twitter') {
         return submissions
             .map(BigInt)
             .sort((a, b) => (a > b ? 1 : a === b ? 0 : -1))
@@ -753,11 +753,30 @@ async function downloadBlob(blob: Blob, path: string, cookie_store?: string) {
         conflictAction: stored_global.conflict as Browser.Downloads.FilenameConflictAction,
         saveAs: stored_global.saveAs,
     };
-    if (browser.cookies && cookie_store && cookie_store !== 'firefox-private') {
+    if (cookie_store === 'firefox-private') {
+        options.incognito = true;
+    } else {
         options.cookieStoreId = cookie_store;
     }
     try {
-        return await browser.downloads.download(options);
+        const download_id = await browser.downloads.download(options);
+        const listener = new Promise<number>((resolve, reject) => {
+            const callbackfn = (delta: Browser.Downloads.OnChangedDownloadDeltaType) => {
+                if (delta.id !== download_id) {
+                    return;
+                }
+                if (delta.state?.current === 'complete') {
+                    browser.downloads.onChanged.removeListener(callbackfn);
+                    resolve(download_id);
+                }
+                if (delta.error?.current) {
+                    browser.downloads.onChanged.removeListener(callbackfn);
+                    reject(new Error(delta.error.current));
+                }
+            };
+            browser.downloads.onChanged.addListener(callbackfn);
+        });
+        return await listener;
     } catch (error) {
         // return undefined if the download was canceled by the user
         if ((error as Error).message.includes('canceled')) {

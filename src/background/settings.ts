@@ -18,76 +18,72 @@ const settings_state = {
 };
 type SettingsStateValues = typeof settings_state;
 
-type StateValues = Partial<Record<string, string | number | boolean>>;
-type UI = 'popup' | 'infobar' | 'settings';
-const UIS_STATES: Record<UI, StateValues> = {
+const UIS_STATES = {
     popup: popup_state,
     infobar: infobar_state,
     settings: settings_state,
 };
+type StateValues = Partial<Record<string, string | number | boolean>>;
+type UI = keyof typeof UIS_STATES;
 
 type OptionValue = string | number | boolean;
 type OptionsValues = Partial<Record<string, OptionValue>>;
 type SavedValues = Partial<Record<string, Submission[]>>;
 
-type OptionType = 'select' | 'checkbox' | 'number' | 'textarea' | 'slider' | 'shortcut';
-
 type OptionRelated = { option: string; value: OptionValue };
-interface Option {
-    type: OptionType;
+type Option = {
     label: string;
     related?: OptionRelated[];
-}
+};
 
-interface SelectOption extends Option {
+type SelectOption = Option & {
     type: 'select';
     options: { value: string; label: string }[];
     default: string;
-}
+};
 
-interface CheckboxOption extends Option {
+type CheckboxOption = Option & {
     type: 'checkbox';
     default: boolean;
-}
+};
 
-interface NumberOption extends Option {
+type NumberOption = Option & {
     type: 'number';
     min: number;
     max?: number;
     unit?: string;
     default: number;
-}
+};
 
-interface TextareaOption extends Option {
+type TextareaOption = Option & {
     type: 'textarea';
-    metas: string[];
+    metas: PartialMetas;
     default: string;
-}
+};
 
-interface SliderOption extends Option {
+type SliderOption = Option & {
     type: 'slider';
     min: number;
     max: number;
     unit?: string;
     default: number;
-}
+};
 
-interface ShortcutOption extends Option {
+type ShortcutOption = Option & {
     type: 'shortcut';
     default: string;
-}
+};
 
 type SupportedOption = SelectOption | CheckboxOption | NumberOption | SliderOption | TextareaOption | ShortcutOption;
 type OptionForm = Record<string, SupportedOption>;
 type SiteForm = { enabled: CheckboxOption } & OptionForm;
 
 type SiteOptions<T extends OptionForm> = {
-    [s in keyof T]: T[s]['default'];
+    [P in keyof T]: T[P]['default'];
 };
 
 type User = string;
 type Submission = string | number;
-type MetaRecord = Record<string, string>;
 
 type SiteInfo = {
     site: Site;
@@ -243,7 +239,6 @@ const SITES_INFO: Record<Site, SiteInfo> = {
     newgrounds: newgrounds_info,
     twitter: twitter_info,
     bluesky: bluesky_info,
-    baraag: baraag_info,
     instagram: instagram_info,
     itaku: itaku_info,
     pixiv: pixiv_info,
@@ -256,7 +251,6 @@ const SITES_FORMS: Record<Site, SiteForm> = {
     newgrounds: newgrounds_form,
     twitter: twitter_form,
     bluesky: bluesky_form,
-    baraag: baraag_form,
     instagram: instagram_form,
     itaku: itaku_form,
     pixiv: pixiv_form,

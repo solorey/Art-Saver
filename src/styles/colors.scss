@@ -44,6 +44,7 @@
 
     --color-blue: oklch(58% 0.23 260);
     --color-green: oklch(62% 0.25 142);
+    --color-red: oklch(50% 0.2 25);
 
     --color-warning: oklch(84% 0.1 85);
     --color-warning-text: oklch(40% 0.1 85);
@@ -61,6 +62,7 @@
 
     @include color-shades('blue', 2);
     @include color-shades('green', 2);
+    @include color-shades('red', 2);
     @include color-shades('warning', 1);
     @include color-light-dark('base', 2);
     @include color-light-dark('error', 2);

@@ -299,7 +299,8 @@ function getFuraffinitySubmissionData(submission: Submission, dom: Document) {
     }
     const file_id = regex_result[4] || regex_result[5] || regex_result[2];
 
-    const date_time = timeParse(parseInt(`${file_id}000`, 10));
+    const published = new Date(parseInt(`${file_id}000`, 10));
+    const date_time = timeParse(published);
 
     const title_element = dom.querySelector(
         is_modern_layout ? '.submission-title h2' : 'div.classic-submission-title > h2',
@@ -315,6 +316,17 @@ function getFuraffinitySubmissionData(submission: Submission, dom: Document) {
             ?.textContent.trim()
             .replace(/\s+/g, ' ') ?? '';
 
+    const tags: string[] = [];
+    if (is_modern_layout) {
+        for (const element of dom.querySelectorAll('.submission-tags [data-tag-name]')) {
+            const tag = element.getAttribute('data-tag-name');
+            if (tag) {
+                tags.push(tag);
+            }
+        }
+    } else {
+        dom.querySelectorAll('#keywords > a').forEach((element) => tags.push(element.textContent.trim()));
+    }
     const meta: FuraffinitySubmissionMeta = {
         site: furaffinity_info.site,
         userId: user_id,
@@ -323,6 +335,8 @@ function getFuraffinitySubmissionData(submission: Submission, dom: Document) {
         title,
         description,
         ...date_time,
+        published,
+        tags,
     };
 
     const info: SubmissionInfo = {

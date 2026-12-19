@@ -26,10 +26,6 @@ const sites: Record<string, ContentSite> = {
     bluesky: {
         pattern: '*://*.bsky.app/*',
     },
-    baraag: {
-        pattern: '*://*.baraag.net/*',
-        extra_js: ['libs/purify.min.js'],
-    },
     instagram: {
         pattern: '*://*.instagram.com/*',
     },
@@ -121,7 +117,13 @@ const manfiest = {
         })),
         {
             matches: site_patterns,
-            js: ['scripts/storage.js', 'scripts/shortcuts.js', 'content/scripts/classes.js', 'content/scripts/main.js'],
+            js: [
+                'scripts/storage.js',
+                'scripts/shortcuts.js',
+                'scripts/parser.js',
+                'content/scripts/classes.js',
+                'content/scripts/main.js',
+            ],
         },
     ],
 };

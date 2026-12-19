@@ -15,25 +15,30 @@ const itaku_info: SiteInfo = {
     id_type: 'number',
 };
 
-class ItakuUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const itaku_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type ItakuUserFolder = typeof itaku_metas_user_folder;
 
-class ItakuFile extends ItakuUserFolder {
-    title = '';
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const itaku_metas_file = {
+    ...itaku_metas_user_folder,
+    title: '',
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    YYYY: '',
+    MM: '',
+    DD: '',
+    hh: '',
+    mm: '',
+    ss: '',
+    tags: [''],
+} satisfies PartialMetas;
+type ItakuFile = typeof itaku_metas_file;
 
 const itaku_form = {
     enabled: {
@@ -45,13 +50,13 @@ const itaku_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new ItakuUserFolder()),
+        metas: itaku_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userId}/{submissionId}_{title}_by_{userName}.{ext}',
-        metas: Object.keys(new ItakuFile()),
+        metas: itaku_metas_file,
     },
 } satisfies SiteForm;
 type ItakuOptionsValues = SiteOptions<typeof itaku_form>;

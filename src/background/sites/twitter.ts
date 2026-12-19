@@ -15,28 +15,35 @@ const twitter_info: SiteInfo = {
     id_type: 'string',
 };
 
-class TwitterUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const twitter_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type TwitterUserFolder = typeof twitter_metas_user_folder;
 
-class TwitterFile extends TwitterUserFolder {
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const twitter_metas_file = {
+    ...twitter_metas_user_folder,
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    YYYY: '',
+    MM: '',
+    DD: '',
+    hh: '',
+    mm: '',
+    ss: '',
+    tags: [''],
+} satisfies PartialMetas;
+type TwitterFile = typeof twitter_metas_file;
 
-class TwitterMultiple extends TwitterFile {
-    page = '';
-}
+const twitter_metas_multiple = {
+    ...twitter_metas_file,
+    page: '',
+} satisfies PartialMetas;
+type TwitterMultiple = typeof twitter_metas_multiple;
 
 const twitter_form = {
     enabled: {
@@ -48,19 +55,19 @@ const twitter_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new TwitterUserFolder()),
+        metas: twitter_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userId}/{submissionId}_by_{userId}.{ext}',
-        metas: Object.keys(new TwitterFile()),
+        metas: twitter_metas_file,
     },
     multiple: {
         type: 'textarea',
         label: 'Save multiple files as',
         default: 'Saved/{site}/{userId}/{submissionId}/{submissionId}_{page}_by_{userId}.{ext}',
-        metas: Object.keys(new TwitterMultiple()),
+        metas: twitter_metas_multiple,
     },
 } satisfies SiteForm;
 type TwitterOptionsValues = SiteOptions<typeof twitter_form>;

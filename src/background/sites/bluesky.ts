@@ -19,30 +19,37 @@ const bluesky_info: SiteInfo = {
     id_type: 'string',
 };
 
-class BlueskyUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
+const bluesky_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
     // https://atproto.com/specs/did
-    userDid = '';
-}
+    userDid: '',
+} satisfies PartialMetas;
+type BlueskyUserFolder = typeof bluesky_metas_user_folder;
 
-class BlueskyFile extends BlueskyUserFolder {
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const bluesky_metas_file = {
+    ...bluesky_metas_user_folder,
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    YYYY: '',
+    MM: '',
+    DD: '',
+    hh: '',
+    mm: '',
+    ss: '',
+    tags: [''],
+} satisfies PartialMetas;
+type BlueskyFile = typeof bluesky_metas_file;
 
-class BlueskyMultiple extends BlueskyFile {
-    page = '';
-}
+const bluesky_metas_multiple = {
+    ...bluesky_metas_file,
+    page: '',
+} satisfies PartialMetas;
+type BlueskyMultiple = typeof bluesky_metas_multiple;
 
 const bluesky_form = {
     enabled: {
@@ -54,19 +61,19 @@ const bluesky_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new BlueskyUserFolder()),
+        metas: bluesky_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userId}/{submissionId}+{userDid}_by_{userId}.{ext}',
-        metas: Object.keys(new BlueskyFile()),
+        metas: bluesky_metas_file,
     },
     multiple: {
         type: 'textarea',
         label: 'Save multiple files as',
         default: 'Saved/{site}/{userId}/{submissionId}+{userDid}/{submissionId}+{userDid}_{page}_by_{userId}.{ext}',
-        metas: Object.keys(new BlueskyMultiple()),
+        metas: bluesky_metas_multiple,
     },
 } satisfies SiteForm;
 type BlueskyOptionsValues = SiteOptions<typeof bluesky_form>;

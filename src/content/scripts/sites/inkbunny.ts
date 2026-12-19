@@ -251,7 +251,10 @@ function getInkbunnySubmissionData(submission: Submission, dom: Document) {
     if (!date_text) {
         throw new Error('Date not found');
     }
-    const date_time = timeParse(date_text);
+    const published = new Date(date_text);
+    const date_time = timeParse(published);
+
+    const tags = [...dom.querySelectorAll('#kw_scroll + div a[href*="keyword_id="]')].map((a) => a.textContent.trim());
 
     const meta: InkbunnySubmissionMeta = {
         site: inkbunny_info.site,
@@ -261,6 +264,8 @@ function getInkbunnySubmissionData(submission: Submission, dom: Document) {
         title,
         description,
         ...date_time,
+        published,
+        tags,
     };
 
     const info: SubmissionInfo = {
@@ -392,7 +397,7 @@ async function getInkbunnyWriting(
         url,
     };
 
-    const file_text = renderTemplate(template, type, story_meta as unknown as MetaRecord);
+    const file_text = renderText(template, story_meta as unknown as MetaRecord);
 
     return new Blob([file_text], { type: `text/${type}` });
 }

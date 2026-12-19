@@ -328,7 +328,12 @@ function getDeviantartSubmissionData(submission: Submission, obj: any, dom: Docu
             ?.textContent.trim()
             .replace(/\s+/g, ' ') ?? '';
 
-    const date_time = timeParse(obj.deviation.publishedTime);
+    const published = new Date(obj.deviation.publishedTime);
+    const date_time = timeParse(published);
+
+    const tags = [...(obj.deviation.extended.tags ?? []), ...(obj.deviation.extended.subject_tags ?? [])].map(
+        (tag) => tag.name,
+    );
 
     const meta: DeviantartSubmissionMeta = {
         site: deviantart_info.site,
@@ -338,6 +343,8 @@ function getDeviantartSubmissionData(submission: Submission, obj: any, dom: Docu
         title,
         description,
         ...date_time,
+        published,
+        tags,
     };
 
     const info: SubmissionInfo = {
@@ -461,19 +468,19 @@ async function getDeviantartAdditionalFileDatas(obj: any, get_larger: boolean) {
 
             const s = item.media.types.find((t: any) => t.t === '125S').ss[0];
             const scale = Number(/scl_(\d+(\.\d+)?)/.exec(s.c)?.[1]);
-            const ratio: number = item.width / item.height;
             const min_size: number = Math.round(s.w / scale);
             let full_width: number;
             let full_height: number;
-            if (ratio < 1) {
+            if (item.width < item.height) {
                 full_width = min_size;
-                full_height = Math.round(min_size / ratio);
+                full_height = Math.round(item.height * (full_width / item.width));
             } else {
                 full_height = min_size;
-                full_width = Math.round(min_size * ratio);
+                full_width = Math.round(item.width * (full_height / item.height));
             }
             // align assuming same size as main file
-            if (Math.abs(orig_w - full_width) < 2 && Math.abs(orig_h - full_height) < 2) {
+            const similar_ratio = Math.abs(orig_w / orig_h - item.width / item.height) < 0.005;
+            if (similar_ratio && (Math.abs(orig_w - full_width) <= 3 || Math.abs(orig_h - full_height) <= 3)) {
                 full_width = orig_w;
                 full_height = orig_h;
             }
@@ -663,7 +670,7 @@ async function getStashDatas(
             const response_html = await work_fetch.fetchOk(`${stash_page_url}0${stash_id.toString(36)}`, init);
             dom = await response_html.dom();
         } catch (error) {
-            asLog('error', error);
+            logError(error);
             continue;
         }
 
@@ -715,7 +722,12 @@ function getStashSubmissionData(obj: any, dom: Document) {
     if (!published_time) {
         throw new Error('Date not found');
     }
-    const date_time = timeParse(published_time);
+    const published = new Date(published_time);
+    const date_time = timeParse(published);
+
+    const tags = [...(obj.deviation.extended.tags ?? []), ...(obj.deviation.extended.subject_tags ?? [])].map(
+        (tag) => tag.name,
+    );
 
     const meta: StashSubmissionMeta = {
         site: deviantart_info.site,
@@ -726,6 +738,8 @@ function getStashSubmissionData(obj: any, dom: Document) {
         description,
         urlId: url_id,
         ...date_time,
+        published,
+        tags,
     };
 
     return { meta };
@@ -957,7 +971,7 @@ async function getDeviantartLiterature(
         url,
     };
 
-    const file_text = renderTemplate(template, type, story_meta as unknown as MetaRecord);
+    const file_text = renderText(template, story_meta as unknown as MetaRecord);
 
     return new Blob([file_text], { type: `text/${type}` });
 }

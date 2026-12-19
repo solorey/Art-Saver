@@ -94,30 +94,115 @@ class UndoBar {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-const METAS: Record<string, string> = {
-    site: "Name of the website. 'deviantart', 'pixiv', etc.",
-    userName: 'User name of the artist.',
-    userId: 'ID of the artist. Usually as shown in the URL of the user page.',
-    userDid: 'Decentralized Identifier of the artist.',
-    title: 'Title of the submission.',
-    submissionId: 'ID of the submission. Usually as shown in the URL of the submission page.',
-    fileName: 'Original site filename of the submission. Does not include extension.',
-    fileId: 'ID of the submission file.',
-    ext: "File extension. 'jpg', 'png', 'gif', etc.",
-    page: 'Page number of the file in the submission set. Pages start at 1.',
-    YYYY: 'Year the submission was posted.',
-    MM: 'Month. 01 - 12',
-    DD: 'Day. 01 - 31',
-    hh: 'Hours. 00 - 23',
-    mm: 'Minutes. 00 - 59',
-    ss: 'Seconds. 00 - 59',
-    story: 'Story content from written submissions.',
-    wordCount: 'Number of words from the story.',
-    description: 'Description from the submission page.',
-    url: 'Source URL.',
-    urlId: 'ID in the URL. Available when the submission ID is not the source ID.',
-    slug: 'URL slug.',
+type MetaTypes = {
+    string: string;
+    'string[]': string[];
+    Date: Date;
 };
+type MetaDefinition = {
+    type: keyof MetaTypes;
+    label: string;
+};
+const METAS = {
+    site: {
+        type: 'string',
+        label: "Name of the website. 'deviantart', 'pixiv', etc.",
+    },
+    userName: {
+        type: 'string',
+        label: 'User name of the artist.',
+    },
+    userId: {
+        type: 'string',
+        label: 'ID of the artist. Usually as shown in the URL of the user page.',
+    },
+    userDid: {
+        type: 'string',
+        label: 'Decentralized Identifier of the artist.',
+    },
+    title: {
+        type: 'string',
+        label: 'Title of the submission.',
+    },
+    submissionId: {
+        type: 'string',
+        label: 'ID of the submission. Usually as shown in the URL of the submission page.',
+    },
+    fileName: {
+        type: 'string',
+        label: 'Original site filename of the submission. Does not include extension.',
+    },
+    fileId: {
+        type: 'string',
+        label: 'ID of the submission file.',
+    },
+    ext: {
+        type: 'string',
+        label: "File extension. 'jpg', 'png', 'gif', etc.",
+    },
+    page: {
+        type: 'string',
+        label: 'Page number of the file in the submission set. Pages start at 1.',
+    },
+    YYYY: {
+        type: 'string',
+        label: 'Year the submission was posted.',
+    },
+    MM: {
+        type: 'string',
+        label: 'Month. 01 - 12',
+    },
+    DD: {
+        type: 'string',
+        label: 'Day. 01 - 31',
+    },
+    hh: {
+        type: 'string',
+        label: 'Hours. 00 - 23',
+    },
+    mm: {
+        type: 'string',
+        label: 'Minutes. 00 - 59',
+    },
+    ss: {
+        type: 'string',
+        label: 'Seconds. 00 - 59',
+    },
+    published: {
+        type: 'Date',
+        label: 'Date the submission was uploaded. The time zone is UTC',
+    },
+    tags: {
+        type: 'string[]',
+        label: 'List of keywords related to the submission.',
+    },
+    story: {
+        type: 'string',
+        label: 'Story content from written submissions.',
+    },
+    wordCount: {
+        type: 'string',
+        label: 'Number of words from the story.',
+    },
+    description: {
+        type: 'string',
+        label: 'Description from the submission page.',
+    },
+    url: {
+        type: 'string',
+        label: 'Source URL.',
+    },
+    urlId: {
+        type: 'string',
+        label: 'ID in the URL. Available when the submission ID is not the source ID.',
+    },
+    slug: {
+        type: 'string',
+        label: 'URL slug.',
+    },
+} satisfies Record<string, MetaDefinition>;
+type FullMetas = { [P in keyof typeof METAS]: MetaTypes[(typeof METAS)[P]['type']] };
+type PartialMetas = Partial<FullMetas>;
 
 //---------------------------------------------------------------------------------------------------------------------
 // option type creation
@@ -338,7 +423,9 @@ class OptionTextarea implements OptionClass {
 
         const table = template.querySelector('[data-meta-table]');
 
-        for (const meta of values.metas) {
+        for (const key in values.metas) {
+            const meta = key as keyof typeof values.metas;
+
             const row_template = cloneTemplate('#meta-row-template');
 
             const expression = `{${meta}}`;
@@ -346,7 +433,8 @@ class OptionTextarea implements OptionClass {
                 window.navigator.clipboard.writeText(expression);
             });
             row_template.querySelector('[data-meta-name]')?.append(expression);
-            row_template.querySelector('[data-meta-description]')?.append(METAS[meta]);
+            row_template.querySelector('[data-meta-type]')?.append(METAS[meta].type);
+            row_template.querySelector('[data-meta-description]')?.append(METAS[meta].label);
 
             table?.appendChild(row_template);
         }
@@ -462,10 +550,10 @@ class OptionsForm {
         const options_form: Partial<typeof this.form> = {};
         for (const site of SITES_AND_GLOBAL) {
             const site_options: Record<string, OptionClass> = {};
-            const site_form: OptionForm = SITES_AND_GLOBAL_FORMS[site];
+            const site_form = SITES_AND_GLOBAL_FORMS[site];
             for (const [key, option] of Object.entries(site_form)) {
                 const option_id = `${site}-${key}`;
-                let new_option: OptionClass;
+                let new_option;
                 switch (option.type) {
                     case 'select':
                         new_option = new OptionSelect(option_id, option);
@@ -961,7 +1049,7 @@ browser.runtime.onMessage.addListener((message: any) => {
 function optionsMessageActions(message: OptionsMessage) {
     switch (message.action) {
         case 'options_db_update': {
-            const site = message.site as Site;
+            const site = message.site;
             G_saved_table.getSiteValues(site).then(() => {
                 if (G_saved_table.hasSearch()) {
                     G_saved_table.setSiteSearch(site);
