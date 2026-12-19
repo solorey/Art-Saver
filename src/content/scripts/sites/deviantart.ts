@@ -329,7 +329,6 @@ function getDeviantartSubmissionData(submission: Submission, obj: any, dom: Docu
             .replace(/\s+/g, ' ') ?? '';
 
     const published = new Date(obj.deviation.publishedTime);
-    const date_time = timeParse(published);
 
     const tags = [...(obj.deviation.extended.tags ?? []), ...(obj.deviation.extended.subject_tags ?? [])].map(
         (tag) => tag.name,
@@ -342,7 +341,6 @@ function getDeviantartSubmissionData(submission: Submission, obj: any, dom: Docu
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };
@@ -723,7 +721,6 @@ function getStashSubmissionData(obj: any, dom: Document) {
         throw new Error('Date not found');
     }
     const published = new Date(published_time);
-    const date_time = timeParse(published);
 
     const tags = [...(obj.deviation.extended.tags ?? []), ...(obj.deviation.extended.subject_tags ?? [])].map(
         (tag) => tag.name,
@@ -737,7 +734,6 @@ function getStashSubmissionData(obj: any, dom: Document) {
         title,
         description,
         urlId: url_id,
-        ...date_time,
         published,
         tags,
     };

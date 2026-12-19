@@ -378,7 +378,6 @@ function getInstagramSubmissionData(submission: Submission, obj: any) {
     const description: string = obj.caption?.text?.trim().replace(/\s+/g, ' ') ?? '';
 
     const published = new Date(obj.taken_at * 1000);
-    const date_time = timeParse(published);
 
     const tags = description
         .matchAll(/#(\w+)/g)
@@ -391,7 +390,6 @@ function getInstagramSubmissionData(submission: Submission, obj: any) {
         userId: user_id,
         userName: user_name,
         submissionId: `${submission}`,
-        ...date_time,
         published,
         tags,
     };

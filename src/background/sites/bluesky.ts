@@ -35,12 +35,6 @@ const bluesky_metas_file = {
     fileName: '',
     ext: '',
     published: new Date(),
-    YYYY: '',
-    MM: '',
-    DD: '',
-    hh: '',
-    mm: '',
-    ss: '',
     tags: [''],
 } satisfies PartialMetas;
 type BlueskyFile = typeof bluesky_metas_file;

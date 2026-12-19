@@ -503,21 +503,6 @@ async function timer(seconds: number) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-function timeParse(value: string | number | Date) {
-    const time = new Date(value);
-    const pad = (n: number) => `${n}`.padStart(2, '0');
-    return {
-        YYYY: pad(time.getUTCFullYear()),
-        MM: pad(time.getUTCMonth() + 1),
-        DD: pad(time.getUTCDate()),
-        hh: pad(time.getUTCHours()),
-        mm: pad(time.getUTCMinutes()),
-        ss: pad(time.getUTCSeconds()),
-    };
-}
-
-//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
 function enumerate<T>(array: Array<T>) {
     return array.map<[number, T]>((e, i) => [i, e]);
 }

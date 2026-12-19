@@ -364,6 +364,10 @@ async function initialBackgroundSetup(details: Browser.Runtime.OnInstalledDetail
         await fixPadMod();
     }
 
+    if (isVersionLessThan(details.previousVersion, '2.13.0')) {
+        await updatePublishedMeta();
+    }
+
     if (details.reason === 'install') {
         browser.runtime.openOptionsPage();
     }
@@ -546,8 +550,8 @@ async function fixPadMod() {
                 .filter(([_, value]) => value.type === 'textarea')
                 .map(([key]) => key);
             for (const text_option of text_options) {
-                const value = site_options[text_option] as string | undefined;
-                if (value) {
+                const value = site_options[text_option];
+                if (typeof value === 'string' && value.length > 0) {
                     site_options[text_option] = value.replace(
                         /{([a-zA-Z]+\^?)(!.+?)?}/g,
                         (match: string, p1: string, p2: string) => {
@@ -565,6 +569,41 @@ async function fixPadMod() {
                             );
                             return `{${p1}${p2_new}}`;
                         },
+                    );
+                }
+            }
+        }
+    }
+    await setOptionsStorage(stored_options);
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+// remove old date part metas in favor of using the new published meta
+async function updatePublishedMeta() {
+    const stored_options = await getOptionsStorage(SITES);
+    const date_formats = {
+        YYYY: '%Y',
+        MM: '%m',
+        DD: '%d',
+        hh: '%H',
+        mm: '%M',
+        ss: '%S',
+    };
+
+    for (const site of SITES) {
+        const site_options = stored_options[site];
+        if (site_options) {
+            const text_options = Object.entries(SITES_FORMS[site])
+                .filter(([_, value]) => value.type === 'textarea')
+                .map(([key]) => key);
+            for (const text_option of text_options) {
+                const value = site_options[text_option];
+                if (typeof value === 'string') {
+                    site_options[text_option] = value.replace(
+                        /{(YYYY|MM|DD|hh|mm|ss)(\^?)(?=[:!}])/g,
+                        (_match: string, key: keyof typeof date_formats, index: string) =>
+                            `{published${index}:${date_formats[key]}`,
                     );
                 }
             }

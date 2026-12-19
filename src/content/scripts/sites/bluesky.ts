@@ -287,7 +287,6 @@ function getBlueskySubmissionData(submission: Submission, obj: any) {
     const description = obj.thread.post.record.text.trim().replace(/\s+/g, ' ');
 
     const published = new Date(obj.thread.post.record.createdAt);
-    const date_time = timeParse(published);
 
     const tags: string[] = [];
     const facets = obj.thread.post.record.facets ?? [];
@@ -308,7 +307,6 @@ function getBlueskySubmissionData(submission: Submission, obj: any) {
         userName: user_name,
         userDid: split[1],
         submissionId: split[0],
-        ...date_time,
         published,
         tags,
     };

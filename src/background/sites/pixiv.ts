@@ -30,12 +30,6 @@ const pixiv_metas_file = {
     fileName: '',
     ext: '',
     published: new Date(),
-    YYYY: '',
-    MM: '',
-    DD: '',
-    hh: '',
-    mm: '',
-    ss: '',
     tags: [''],
 } satisfies PartialMetas;
 type PixivFile = typeof pixiv_metas_file;

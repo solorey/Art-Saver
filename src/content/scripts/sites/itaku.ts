@@ -185,7 +185,6 @@ function getItakuSubmissionData(submission: Submission, obj: any) {
     const description = obj.description.trim().replace(/\s+/g, ' ') ?? '';
 
     const published = new Date(obj.date_added);
-    const date_time = timeParse(published);
 
     const tags: string[] = [];
     for (const tag of obj.tags) {
@@ -203,7 +202,6 @@ function getItakuSubmissionData(submission: Submission, obj: any) {
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };

@@ -252,7 +252,6 @@ function getInkbunnySubmissionData(submission: Submission, dom: Document) {
         throw new Error('Date not found');
     }
     const published = new Date(date_text);
-    const date_time = timeParse(published);
 
     const tags = [...dom.querySelectorAll('#kw_scroll + div a[href*="keyword_id="]')].map((a) => a.textContent.trim());
 
@@ -263,7 +262,6 @@ function getInkbunnySubmissionData(submission: Submission, dom: Document) {
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };

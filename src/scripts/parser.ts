@@ -449,7 +449,7 @@ function tryArrayFormat(s: string): FormatArray | undefined {
 
 function formatDate(format: string, date: Date): string {
     return format.replace(/%./g, (match: string) => {
-        const utc = { timeZone: 'UTC', hour12: false };
+        const utc: Intl.DateTimeFormatOptions = { timeZone: 'UTC', hourCycle: 'h23' };
         const fmt = (options: Intl.DateTimeFormatOptions, locales?: Intl.LocalesArgument) => {
             return new Intl.DateTimeFormat(locales, { ...utc, ...options }).format(date);
         };

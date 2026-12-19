@@ -300,7 +300,6 @@ function getFuraffinitySubmissionData(submission: Submission, dom: Document) {
     const file_id = regex_result[4] || regex_result[5] || regex_result[2];
 
     const published = new Date(parseInt(`${file_id}000`, 10));
-    const date_time = timeParse(published);
 
     const title_element = dom.querySelector(
         is_modern_layout ? '.submission-title h2' : 'div.classic-submission-title > h2',
@@ -334,7 +333,6 @@ function getFuraffinitySubmissionData(submission: Submission, dom: Document) {
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };

@@ -544,7 +544,6 @@ function getTwitterSubmissionData(submission: Submission, obj: any) {
     const description = (obj.legacy.full_text.trim().replace(/\s+/g, ' ') ?? '').split(' ').slice(0, -1).join(' ');
 
     const published = new Date(obj.legacy.created_at);
-    const date_time = timeParse(published);
 
     const tags: string[] = [];
     for (const tag of obj.legacy.entities?.hashtags ?? []) {
@@ -560,7 +559,6 @@ function getTwitterSubmissionData(submission: Submission, obj: any) {
         userId: user_id,
         userName: user_name,
         submissionId: `${submission}`,
-        ...date_time,
         published,
         tags,
     };

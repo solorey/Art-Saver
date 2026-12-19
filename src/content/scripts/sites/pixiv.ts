@@ -259,7 +259,6 @@ function getPixivSubmissionData(submission: Submission, obj: any) {
             .replace(/\s+/g, ' ') ?? '';
 
     const published = new Date(obj.body.uploadDate);
-    const date_time = timeParse(published);
 
     const tags: string[] = [];
     for (const tag of obj.body.tags.tags) {
@@ -277,7 +276,6 @@ function getPixivSubmissionData(submission: Submission, obj: any) {
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };

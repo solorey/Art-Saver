@@ -330,7 +330,6 @@ function getNewgroundsSubmissionData(submission: Submission, dom: Document) {
         throw new Error('Date not found');
     }
     const published = new Date(date_string);
-    const date_time = timeParse(published);
 
     const submission_id = dom
         .querySelector<HTMLElement>('[data-statistics]')
@@ -349,7 +348,6 @@ function getNewgroundsSubmissionData(submission: Submission, dom: Document) {
         submissionId: submission_id,
         title,
         description,
-        ...date_time,
         published,
         tags,
     };
