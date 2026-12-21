@@ -347,7 +347,7 @@ browser.runtime.onInstalled.addListener((details) => {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function initialBackgroundSetup(details: Browser.Runtime.OnInstalledDetailsType) {
-    await Promise.all([setupStates(), setupOptionsStorage(), initializeDB()]);
+    await Promise.all([setupStates(), initializeDB()]);
     if (isVersionLessThan(details.previousVersion, '2.0.0')) {
         await upgradeToVersion2();
     }
@@ -365,8 +365,11 @@ async function initialBackgroundSetup(details: Browser.Runtime.OnInstalledDetail
     }
 
     if (isVersionLessThan(details.previousVersion, '2.13.0')) {
+        await migrateWritingTemplates();
         await updatePublishedMeta();
     }
+
+    await setupOptionsStorage();
 
     if (details.reason === 'install') {
         browser.runtime.openOptionsPage();
@@ -543,16 +546,34 @@ async function changeBlueskyId() {
 // swap the '<' '>' symbols in the pad modifier to match other languages
 async function fixPadMod() {
     const stored_options = await getOptionsStorage(SITES);
-    for (const site of SITES) {
-        const site_options = stored_options[site];
+
+    const change_list = {
+        bluesky: ['userFolder', 'file', 'multiple'],
+        deviantart: [
+            'userFolder',
+            'file',
+            'multiple',
+            'literatureHTML',
+            'literatureText',
+            'stashFile',
+            'stashLiteratureHTML',
+            'stashLiteratureText',
+        ],
+        furaffinity: ['userFolder', 'file'],
+        inkbunny: ['userFolder', 'file', 'multiple'],
+        itaku: ['userFolder', 'file'],
+        newgrounds: ['userFolder', 'fileArt', 'fileArtMultiple', 'fileAudio', 'fileMovie', 'gameFolder'],
+        pixiv: ['userFolder', 'file', 'multiple'],
+        twitter: ['userFolder', 'file', 'multiple'],
+    };
+
+    for (const [site, option_keys] of Object.entries(change_list)) {
+        const site_options = stored_options[site as Site];
         if (site_options) {
-            const text_options = Object.entries(SITES_FORMS[site])
-                .filter(([_, value]) => value.type === 'textarea')
-                .map(([key]) => key);
-            for (const text_option of text_options) {
-                const value = site_options[text_option];
+            for (const key of option_keys) {
+                const value = site_options[key];
                 if (typeof value === 'string' && value.length > 0) {
-                    site_options[text_option] = value.replace(
+                    site_options[key] = value.replace(
                         /{([a-zA-Z]+\^?)(!.+?)?}/g,
                         (match: string, p1: string, p2: string) => {
                             if (!p2) {
@@ -579,6 +600,35 @@ async function fixPadMod() {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+async function migrateWritingTemplates() {
+    const options = await getOptionsStorage(['deviantart', 'inkbunny']);
+    const deviantart = options.deviantart;
+    if (deviantart) {
+        const literature_template =
+            deviantart.literature === 'txt' ? deviantart.literatureText : deviantart.literatureHTML;
+        if (typeof literature_template === 'string') {
+            deviantart.literatureTemplate = literature_template;
+        }
+        const stash_template =
+            deviantart.literature === 'txt' ? deviantart.stashLiteratureText : deviantart.stashLiteratureHTML;
+        if (typeof stash_template === 'string') {
+            deviantart.stashLiteratureTemplate = stash_template;
+        }
+    }
+
+    const inkbunny = options.inkbunny;
+    if (inkbunny) {
+        const writing_template = inkbunny.writing === 'txt' ? inkbunny.writingText : inkbunny.writingHTML;
+        if (typeof writing_template === 'string') {
+            inkbunny.writingTemplate = writing_template;
+        }
+    }
+
+    await setOptionsStorage(options);
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 // remove old date part metas in favor of using the new published meta
 async function updatePublishedMeta() {
     const stored_options = await getOptionsStorage(SITES);
@@ -591,19 +641,28 @@ async function updatePublishedMeta() {
         ss: '%S',
     };
 
-    for (const site of SITES) {
-        const site_options = stored_options[site];
+    const change_list = {
+        bluesky: ['file', 'multiple'],
+        deviantart: ['file', 'multiple', 'literatureTemplate', 'stashFile', 'stashMultiple', 'stashLiteratureTemplate'],
+        furaffinity: ['file'],
+        inkbunny: ['file', 'multiple', 'writingTemplate'],
+        instagram: ['file', 'multiple'],
+        itaku: ['file'],
+        newgrounds: ['fileArt', 'fileArtMultiple', 'fileAudio', 'fileMovie', 'gameFolder'],
+        pixiv: ['file', 'multiple'],
+        twitter: ['file', 'multiple'],
+    };
+
+    for (const [site, option_keys] of Object.entries(change_list)) {
+        const site_options = stored_options[site as Site];
         if (site_options) {
-            const text_options = Object.entries(SITES_FORMS[site])
-                .filter(([_, value]) => value.type === 'textarea')
-                .map(([key]) => key);
-            for (const text_option of text_options) {
-                const value = site_options[text_option];
+            for (const key of option_keys) {
+                const value = site_options[key];
                 if (typeof value === 'string') {
-                    site_options[text_option] = value.replace(
+                    site_options[key] = value.replace(
                         /{(YYYY|MM|DD|hh|mm|ss)(\^?)(?=[:!}])/g,
-                        (_match: string, key: keyof typeof date_formats, index: string) =>
-                            `{published${index}:${date_formats[key]}`,
+                        (_match: string, key: keyof typeof date_formats, parent: string) =>
+                            `{published${parent}:${date_formats[key]}`,
                     );
                 }
             }

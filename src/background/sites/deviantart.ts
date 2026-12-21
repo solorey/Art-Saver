@@ -122,21 +122,12 @@ const deviantart_form = {
         default: false,
         related: [{ option: 'literature', value: 'html' }],
     },
-    literatureHTML: {
+    literatureTemplate: {
         type: 'textarea',
-        label: 'Literature HTML template',
+        label: 'Literature template',
         default:
             '<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <style type="text/css">\n      :root {\n        font-family: Verdana, Geneva, Tahoma, sans-serif;\n      }\n      * {\n        margin: 0;\n        padding: 0;\n      }\n      body {\n        background-color: rgb(210, 222, 204);\n        color: rgb(49, 69, 55);\n      }\n      .stat,\n      .stats {\n        display: flex;\n      }\n      .source,\n      .stat {\n        text-overflow: ellipsis;\n        overflow: hidden;\n      }\n      .author-link,\n      .source-link {\n        font-weight: bold;\n      }\n      img,\n      picture,\n      svg,\n      video {\n        max-width: 100%;\n        display: block;\n      }\n      .main {\n        max-width: 48rem;\n        margin-inline: auto;\n        padding-inline: 1rem;\n      }\n      .header {\n        margin-block: 0.75rem;\n      }\n      .title {\n        font-size: 2.5rem;\n        margin-block-end: 0.5rem;\n        color: rgb(22, 26, 31);\n      }\n      .author {\n        color: #314537;\n      }\n      a {\n        text-decoration: none;\n        color: #0c0c0c;\n      }\n      a:hover {\n        color: #2c87a5;\n      }\n      .stats {\n        color: #314537;\n        font-size: 0.9rem;\n        flex-wrap: wrap;\n        column-gap: 0.75rem;\n        margin-block-end: 1rem;\n      }\n      .stat {\n        gap: 0.25rem;\n        white-space: nowrap;\n      }\n      #image {\n        margin-inline: auto;\n        margin-block: 1rem;\n      }\n      li {\n        list-style: square;\n      }\n      .content {\n        word-wrap: break-word;\n      }\n      .content p {\n        margin-block: 1rem;\n      }\n      hr {\n        margin-block: 1.5rem;\n      }\n    </style>\n  </head>\n  <body>\n    <main class="main">\n      <header class="header">\n        <h1 class="title">{title}</h1>\n        <p class="author">\n          by\n          <a class="author-link" href="https://www.deviantart.com/{userName}">\n            {userName}\n          </a>\n        </p>\n      </header>\n      <dl class="stats">\n        <div class="stat">\n          <dt>Words:</dt>\n          <dd>{wordCount}</dd>\n        </div>\n        <div class="stat">\n          <dt>Published:</dt>\n          <dd>\n            <time datetime="{published}">\n              {published:%F}\n            </time>\n          </dd>\n        </div>\n        <div class="stat">\n          <dt>Source:</dt>\n          <dd class="source">\n            <a class="source-link" href="{url}">{url}</a>\n          </dd>\n        </div>\n      </dl>\n      <div class="content">\n        {story}\n        <hr />\n        {description}\n      </div>\n    </main>\n  </body>\n</html>\n',
         metas: deviantart_metas_literature,
-        related: [{ option: 'literature', value: 'html' }],
-    },
-    literatureText: {
-        type: 'textarea',
-        label: 'Literature text template',
-        default:
-            '{title}\nby {userName}\n\nWords:     {wordCount}\nPublished: {published:%F} {published:%T}\nSource:    {url}\n\n--------------------------------------------------------------------------------\n\n{story}\n\n--------------------------------------------------------------------------------\n\n{description}',
-        metas: deviantart_metas_literature,
-        related: [{ option: 'literature', value: 'txt' }],
     },
     stash: {
         type: 'checkbox',
@@ -157,26 +148,14 @@ const deviantart_form = {
         metas: stash_metas_multiple,
         related: [{ option: 'stash', value: true }],
     },
-    stashLiteratureHTML: {
+    stashLiteratureTemplate: {
         type: 'textarea',
-        label: 'Stash literature HTML template',
+        label: 'Stash literature template',
         default:
             '<!doctype html>\n<html>\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <style type="text/css">\n      :root {\n        font-family: Verdana, Geneva, Tahoma, sans-serif;\n      }\n      * {\n        margin: 0;\n        padding: 0;\n      }\n      body {\n        background-color: rgb(210, 222, 204);\n        color: rgb(49, 69, 55);\n      }\n      .stat,\n      .stats {\n        display: flex;\n      }\n      .source,\n      .stat {\n        text-overflow: ellipsis;\n        overflow: hidden;\n      }\n      .author-link,\n      .source-link {\n        font-weight: bold;\n      }\n      img,\n      picture,\n      svg,\n      video {\n        max-width: 100%;\n        display: block;\n      }\n      .main {\n        max-width: 48rem;\n        margin-inline: auto;\n        padding-inline: 1rem;\n      }\n      .header {\n        margin-block: 0.75rem;\n      }\n      .title {\n        font-size: 2.5rem;\n        margin-block-end: 0.5rem;\n        color: rgb(22, 26, 31);\n      }\n      .author {\n        color: #314537;\n      }\n      a {\n        text-decoration: none;\n        color: #0c0c0c;\n      }\n      a:hover {\n        color: #2c87a5;\n      }\n      .stats {\n        color: #314537;\n        font-size: 0.9rem;\n        flex-wrap: wrap;\n        column-gap: 0.75rem;\n        margin-block-end: 1rem;\n      }\n      .stat {\n        gap: 0.25rem;\n        white-space: nowrap;\n      }\n      #image {\n        margin-inline: auto;\n        margin-block: 1rem;\n      }\n      li {\n        list-style: square;\n      }\n      .content {\n        word-wrap: break-word;\n      }\n      .content p {\n        margin-block: 1rem;\n      }\n      hr {\n        margin-block: 1.5rem;\n      }\n    </style>\n  </head>\n  <body>\n    <main class="main">\n      <header class="header">\n        <h1 class="title">{title}</h1>\n        <p class="author">\n          by\n          <a class="author-link" href="https://www.deviantart.com/{userName}">\n            {userName}\n          </a>\n        </p>\n      </header>\n      <dl class="stats">\n        <div class="stat">\n          <dt>Words:</dt>\n          <dd>{wordCount}</dd>\n        </div>\n        <div class="stat">\n          <dt>Published:</dt>\n          <dd>\n            <time datetime="{published}">\n              {published:%F}\n            </time>\n          </dd>\n        </div>\n        <div class="stat">\n          <dt>Source:</dt>\n          <dd class="source">\n            <a class="source-link" href="{url}">{url}</a>\n          </dd>\n        </div>\n      </dl>\n      <div class="content">\n        {story}\n        <hr />\n        {description}\n      </div>\n    </main>\n  </body>\n</html>\n',
         metas: stash_metas_literature,
         related: [
             { option: 'stash', value: true },
-            { option: 'literature', value: 'html' },
-        ],
-    },
-    stashLiteratureText: {
-        type: 'textarea',
-        label: 'Stash literature text template',
-        default:
-            '{title}\nby {userName}\n\nWords:     {wordCount}\nPublished: {published:%F} {published:%T}\nSource:    {url}\n\n--------------------------------------------------------------------------------\n\n{story}\n\n--------------------------------------------------------------------------------\n\n{description}',
-        metas: stash_metas_literature,
-        related: [
-            { option: 'stash', value: true },
-            { option: 'literature', value: 'txt' },
         ],
     },
 } satisfies SiteForm;

@@ -930,7 +930,7 @@ async function getDeviantartLiterature(
     const story_text = getDeviantartLiteratureText(story);
     const word_count = wordCount(story_text);
 
-    let template: string;
+    const template = options.literatureTemplate;
     let story_content: string;
     let description_content: string;
 
@@ -950,11 +950,9 @@ async function getDeviantartLiterature(
             await embedImages(description);
         }
 
-        template = options.literatureHTML;
         story_content = story.outerHTML;
         description_content = description.outerHTML;
     } else {
-        template = options.literatureText;
         story_content = story_text;
         description_content = getDeviantartLiteratureText(description);
     }

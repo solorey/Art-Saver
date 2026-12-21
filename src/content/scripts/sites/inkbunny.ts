@@ -355,7 +355,7 @@ async function getInkbunnyWriting(
     const story_text = getInkbunnyWritingText(story);
     const word_count = wordCount(story_text);
 
-    let template: string;
+    const template = options.writingTemplate;
     let story_content: string;
     let description_content: string;
 
@@ -375,11 +375,9 @@ async function getInkbunnyWriting(
             await embedImages(description);
         }
 
-        template = options.writingHTML;
         story_content = story.outerHTML;
         description_content = description.outerHTML;
     } else {
-        template = options.writingText;
         story_content = story_text;
         description_content = getInkbunnyWritingText(description);
     }
