@@ -224,7 +224,7 @@ function createFlatIconVars(size: number, icons: string[]) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function createIconsStyleRule() {
-    const icons = ['check_green', 'check_yellow', 'download', 'error', 'loading', 'remove']
+    const icons = ['check_green', 'check_yellow', 'download', 'error', 'loading', 'remove', 'Filter', 'Filtered']
         .map((icon) => `--icon-${icon}: url("${browser.runtime.getURL(`icons/${icon}.svg`)}");`)
         .join('');
 
@@ -344,18 +344,23 @@ async function checkUserForSubmission(info: SubmissionInfo) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function hasButton(parent: HTMLElement, submission: Submission) {
-    const action_container = parent.querySelector<HTMLElement>('art-saver-submission');
+    const action_container = parent.querySelector<HTMLElement>('art-saver-submission:not([data-filter-button])');
     if (!action_container) {
         return false;
     }
-    // remove duplicate buttons
-    for (const dupe of parent.querySelectorAll('art-saver-submission + art-saver-submission')) {
-        dupe.parentElement?.removeChild(dupe);
+    for (const duplicate of parent.querySelectorAll<HTMLElement>('art-saver-submission:not([data-filter-button])')) {
+        if (duplicate !== action_container) {
+            duplicate.remove();
+        }
     }
-    // ensure container is last child
-    const last_child = action_container.parentElement?.lastElementChild;
-    if (last_child && action_container !== last_child) {
-        last_child.after(action_container);
+    const filter_containers = parent.querySelectorAll<HTMLElement>('art-saver-submission[data-filter-button]');
+    for (const duplicate of [...filter_containers].slice(1)) {
+        duplicate.remove();
+    }
+    const action_containers = [...parent.querySelectorAll<HTMLElement>('art-saver-submission')];
+    const last_child = parent.lastElementChild;
+    if (last_child && !action_containers.includes(last_child as HTMLElement)) {
+        last_child.after(...action_containers);
     }
     for (const group of G_state_manager.submission_map.values()) {
         for (const button of group.buttons) {
@@ -364,6 +369,10 @@ function hasButton(parent: HTMLElement, submission: Submission) {
                     return true;
                 }
                 button.remove();
+                for (const filter_button of group.filter_buttons.filter((item) => item.parent === parent)) {
+                    filter_button.remove();
+                }
+                group.filter_buttons = group.filter_buttons.filter((item) => item.parent !== parent);
                 group.cleanButtons();
                 return false;
             }
@@ -383,20 +392,36 @@ async function createButton(info: SubmissionInfo, parent: HTMLElement, options?:
     parent.style.isolation ||= 'isolate';
 
     options ??= { screen: true };
-    const saved_user = await checkUserForSubmission(info);
+    const [saved_user, filtered] = await Promise.all([
+        checkUserForSubmission(info),
+        browser.runtime.sendMessage({
+            action: 'background_is_submission_filtered',
+            info,
+        } as BackgroundMessage) as Promise<boolean>,
+    ]);
+    if (hasButton(parent, info.submission)) {
+        return;
+    }
     if (saved_user) {
         G_state_manager.addSubmissionButton(info, 'check', parent, options, { saved_user });
     } else {
         G_state_manager.addSubmissionButton(info, 'download', parent, options);
     }
+    G_state_manager.addFilterButton(info, parent, filtered);
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function recheckSubmission(submission_manager: SubmissionManager) {
     const submission = submission_manager.info.submission;
-    const saved_user = await checkUserForSubmission(submission_manager.info);
     const type = submission_manager.type;
+    const filtered: boolean = await browser.runtime.sendMessage({
+        action: 'background_is_submission_filtered',
+        info: submission_manager.info,
+    } as BackgroundMessage);
+    submission_manager.is_filtered = filtered;
+    submission_manager.updateButtons();
+    const saved_user = await checkUserForSubmission(submission_manager.info);
     if (saved_user && type !== 'check') {
         G_state_manager.setType(submission, 'check', {
             saved_user,
@@ -800,7 +825,7 @@ function downloadAll() {
     // download in document listed order
     const download_list: { submission: Submission; element: HTMLElement }[] = [];
     for (const [submission, submission_manager] of G_state_manager.submission_map) {
-        if (submission_manager.type !== 'download') {
+        if (submission_manager.type !== 'download' || submission_manager.is_filtered) {
             continue;
         }
         submission_manager.buttons.sort((a, b) => documentPositionComparator(a.parent, b.parent));
@@ -838,7 +863,7 @@ function getPageStats() {
     for (const submission_manager of G_state_manager.submission_map.values()) {
         if (submission_manager.type === 'check') {
             stats.checks += 1;
-        } else if (submission_manager.type === 'download') {
+        } else if (submission_manager.type === 'download' && !submission_manager.is_filtered) {
             stats.downloads += 1;
         }
     }

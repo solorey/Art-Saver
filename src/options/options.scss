@@ -279,6 +279,7 @@ form {
 }
 
 .saved-table {
+    grid-column: 2;
     display: grid;
     grid-template-columns: auto auto 1fr 1fr;
     position: relative;

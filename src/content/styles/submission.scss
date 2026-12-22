@@ -101,6 +101,26 @@
     background-image: var(--icon-download);
 }
 
+.icon-filter,
+.icon-filtered {
+    border-radius: calc(var(--icon-size) * (3 / 16));
+}
+
+.icon-filter {
+    inset-inline-start: var(--icon-size);
+    background-image: var(--icon-Filter);
+}
+
+.icon-filtered {
+    inset-inline-start: var(--icon-size);
+    background-image: var(--icon-Filtered);
+}
+
+.action-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 .icon-remove {
     border-radius: var(--icon-size);
     background-image: var(--icon-remove);
