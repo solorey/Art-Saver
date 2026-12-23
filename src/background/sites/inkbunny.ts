@@ -31,6 +31,7 @@ const inkbunny_metas_file = {
     fileId: '',
     ext: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type InkbunnyFile = typeof inkbunny_metas_file;

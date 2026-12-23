@@ -560,6 +560,7 @@ function getTwitterSubmissionData(submission: Submission, obj: any) {
         userName: user_name,
         submissionId: `${submission}`,
         published,
+        today: new Date(),
         tags,
     };
 

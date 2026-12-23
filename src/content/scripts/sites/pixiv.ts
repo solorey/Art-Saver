@@ -277,6 +277,7 @@ function getPixivSubmissionData(submission: Submission, obj: any) {
         title,
         description,
         published,
+        today: new Date(),
         tags,
     };
 

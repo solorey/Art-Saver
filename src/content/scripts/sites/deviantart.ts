@@ -342,6 +342,7 @@ function getDeviantartSubmissionData(submission: Submission, obj: any, dom: Docu
         title,
         description,
         published,
+        today: new Date(),
         tags,
     };
 
@@ -735,6 +736,7 @@ function getStashSubmissionData(obj: any, dom: Document) {
         description,
         urlId: url_id,
         published,
+        today: new Date(),
         tags,
     };
 

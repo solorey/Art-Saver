@@ -29,6 +29,7 @@ const instagram_metas_file = {
     fileName: '',
     ext: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type InstagramFile = typeof instagram_metas_file;

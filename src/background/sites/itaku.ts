@@ -30,6 +30,7 @@ const itaku_metas_file = {
     fileName: '',
     ext: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type ItakuFile = typeof itaku_metas_file;

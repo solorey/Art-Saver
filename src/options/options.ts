@@ -144,33 +144,13 @@ const METAS = {
         type: 'string',
         label: 'Page number of the file in the submission set. Pages start at 1.',
     },
-    YYYY: {
-        type: 'string',
-        label: 'Year the submission was posted.',
-    },
-    MM: {
-        type: 'string',
-        label: 'Month. 01 - 12',
-    },
-    DD: {
-        type: 'string',
-        label: 'Day. 01 - 31',
-    },
-    hh: {
-        type: 'string',
-        label: 'Hours. 00 - 23',
-    },
-    mm: {
-        type: 'string',
-        label: 'Minutes. 00 - 59',
-    },
-    ss: {
-        type: 'string',
-        label: 'Seconds. 00 - 59',
-    },
     published: {
         type: 'Date',
         label: 'Date the submission was uploaded. The time zone is UTC',
+    },
+    today: {
+        type: 'Date',
+        label: 'Current date when downloading the submission. The time zone is UTC',
     },
     tags: {
         type: 'string[]',

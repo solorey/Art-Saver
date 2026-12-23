@@ -31,6 +31,7 @@ const furaffinity_metas_file = {
     fileId: '',
     ext: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type FuraffinityFile = typeof furaffinity_metas_file;

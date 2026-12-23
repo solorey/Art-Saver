@@ -308,6 +308,7 @@ function getBlueskySubmissionData(submission: Submission, obj: any) {
         userDid: split[1],
         submissionId: split[0],
         published,
+        today: new Date(),
         tags,
     };
 

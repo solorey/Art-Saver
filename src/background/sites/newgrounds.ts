@@ -42,6 +42,7 @@ const newgrounds_metas_file = {
     fileName: '',
     ext: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type NewgroundsFile = typeof newgrounds_metas_file;
@@ -64,6 +65,7 @@ const newgrounds_metas_game_folder = {
     description: '',
     submissionId: '',
     published: new Date(),
+    today: new Date(),
     tags: [''],
 } satisfies PartialMetas;
 type NewgroundsGameFolder = typeof newgrounds_metas_game_folder;

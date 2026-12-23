@@ -263,6 +263,7 @@ function getInkbunnySubmissionData(submission: Submission, dom: Document) {
         title,
         description,
         published,
+        today: new Date(),
         tags,
     };
 
