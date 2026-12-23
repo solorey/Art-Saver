@@ -118,7 +118,7 @@ function onDocumentKeyEvent(event: KeyboardEvent) {
     } else if (shortcutsMatch(event_shortcut, G_options.shortcutDownload)) {
         for (const [submission, submission_manager] of G_state_manager.submission_map) {
             const has_hovered = submission_manager.buttons.some((b) => b.parent.matches(':hover'));
-            if (has_hovered && submission_manager.type === 'download') {
+            if (has_hovered && submission_manager.button_info.type === 'download') {
                 downloadButtonAction(submission);
             }
         }
@@ -126,7 +126,7 @@ function onDocumentKeyEvent(event: KeyboardEvent) {
         for (const [submission, submission_manager] of G_state_manager.submission_map) {
             const has_hovered = submission_manager.buttons.some((b) => b.parent.matches(':hover'));
             if (has_hovered) {
-                switch (submission_manager.type) {
+                switch (submission_manager.button_info.type) {
                     case 'check':
                         checkButtonAction(submission);
                         break;
@@ -427,14 +427,13 @@ async function createButton(info: SubmissionInfo, parent: HTMLElement, options?:
 async function recheckSubmission(submission_manager: SubmissionManager) {
     const submission = submission_manager.submission_info.submission;
     const saved_user = await checkUserForSubmission(submission_manager.submission_info);
-    const type = submission_manager.type;
+    const type = submission_manager.button_info.type;
     const filtered: boolean = await browser.runtime.sendMessage({
         action: 'background_is_submission_filtered',
-        info: submission_manager.info,
+        info: submission_manager.submission_info,
     } as BackgroundMessage);
     submission_manager.is_filtered = filtered;
     submission_manager.updateButtons();
-    const saved_user = await checkUserForSubmission(submission_manager.info);
     if (saved_user && type !== 'check') {
         G_state_manager.setCheck(submission, { saved_user });
         if (type === 'error') {
@@ -670,7 +669,7 @@ function downloadAll() {
     // download in document listed order
     const download_list: { submission: Submission; element: HTMLElement }[] = [];
     for (const [submission, submission_manager] of G_state_manager.submission_map) {
-        if (submission_manager.type !== 'download' || submission_manager.is_filtered) {
+        if (submission_manager.button_info.type !== 'download' || submission_manager.is_filtered) {
             continue;
         }
         submission_manager.buttons.sort((a, b) => documentPositionComparator(a.parent, b.parent));
@@ -691,7 +690,7 @@ function downloadAll() {
 function refreshButtons() {
     G_state_manager.clean();
     for (const [submission, submission_manager] of G_state_manager.submission_map) {
-        if (submission_manager.type === 'error') {
+        if (submission_manager.button_info.type === 'error') {
             errorButtonAction(submission);
         }
     }
@@ -706,9 +705,9 @@ function getPageStats() {
     };
     G_state_manager.clean();
     for (const submission_manager of G_state_manager.submission_map.values()) {
-        if (submission_manager.type === 'check') {
+        if (submission_manager.button_info.type === 'check') {
             stats.checks += 1;
-        } else if (submission_manager.type === 'download' && !submission_manager.is_filtered) {
+        } else if (submission_manager.button_info.type === 'download' && !submission_manager.is_filtered) {
             stats.downloads += 1;
         }
     }

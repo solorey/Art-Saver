@@ -153,7 +153,7 @@ class StateManager {
             submission_group.addFilterButton(parent);
         }
     }
-    cleanSubmissions() {
+    clean() {
         for (const [submission, submission_group] of this.submission_map.entries()) {
             submission_group.cleanButtons();
             const has_buttons = submission_group.buttons.length > 0;
@@ -211,7 +211,12 @@ class StateManager {
     }
     update(submission: Submission, button_info: UpdateButton) {
         const current_info = this.submission_map.get(submission)?.button_info;
-        if (current_info && current_info.type === button_info.type) {
+        if (
+            current_info &&
+            current_info.type === button_info.type &&
+            'state' in current_info &&
+            'state' in button_info
+        ) {
             current_info.state = {
                 ...current_info.state,
                 ...button_info.state,
@@ -227,19 +232,17 @@ class StateManager {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 class SubmissionManager {
-    info: SubmissionInfo;
-    type: ButtonType;
-    state: ButtonState;
-    buttons: SubmissionAction[] = [];
+    submission_info: SubmissionInfo;
+    button_info: SetButton;
+    buttons: ControlButton[] = [];
     filter_buttons: FilterButton[] = [];
     is_filtered = false;
-    constructor(info: SubmissionInfo, type: ButtonType, state?: ButtonState) {
-        this.info = info;
-        this.type = type;
-        this.state = state ?? {};
+    constructor(submission_info: SubmissionInfo, button_info: AddButton) {
+        this.submission_info = submission_info;
+        this.button_info = button_info;
     }
     addButton(parent: HTMLElement, options: ContainerOptions) {
-        let button;
+        let button: ControlButton;
         switch (this.button_info.type) {
             case 'check':
                 button = new CheckButton(this.submission_info, parent, options);
@@ -274,7 +277,7 @@ class SubmissionManager {
         }
         this.filter_buttons = filter_buttons;
         if (!this.filter_buttons.some((button) => button.parent === parent)) {
-            this.filter_buttons.push(new FilterButton(this.info, parent, this.is_filtered));
+            this.filter_buttons.push(new FilterButton(this.submission_info, parent, this.is_filtered));
         }
         this.updateButtons();
     }
@@ -284,17 +287,15 @@ class SubmissionManager {
         for (const button of current_buttons) {
             if (button.type === this.button_info.type) {
                 button.info = this.submission_info;
-                if ('update' in button && 'state' in this.button_info) {
+                if (button.type === 'download') {
+                    button.update({ filtered: this.is_filtered });
+                } else if ('update' in button && 'state' in this.button_info) {
                     button.update(this.button_info.state);
                 }
                 this.buttons.push(button);
             } else {
                 button.remove();
                 this.addButton(button.parent, button.options);
-            } else {
-                button.info = this.info;
-                button.update?.({ ...this.state, filtered: this.is_filtered });
-                this.buttons.push(button);
             }
         }
         for (const button of this.filter_buttons) {
@@ -303,7 +304,7 @@ class SubmissionManager {
     }
     cleanButtons() {
         // clean disconnected nodes
-        const buttons = [];
+        const buttons: ControlButton[] = [];
         for (const button of this.buttons) {
             if (!button.container.isConnected) {
                 button.remove();
@@ -462,7 +463,7 @@ class DownloadButton {
     mouseoutEvent = () => {
         this.button.classList.add('invisible');
     };
-    update(state: ButtonState) {
+    update(state: { filtered?: boolean }) {
         this.button.disabled = Boolean(state.filtered);
         this.button.title = state.filtered
             ? 'This submission is filtered from downloads'
@@ -537,7 +538,7 @@ async function filterButtonAction(info: SubmissionInfo, filtered: boolean) {
             filtered,
         } as BackgroundMessage);
     } catch (error) {
-        asLog('error', error);
+        logError(error);
         return;
     }
     const submission_group = G_state_manager.submission_map.get(info.submission);
@@ -558,10 +559,10 @@ async function downloadButtonAction(submission: Submission) {
     try {
         filtered = await browser.runtime.sendMessage({
             action: 'background_is_submission_filtered',
-            info: submission_group.info,
+            info: submission_group.submission_info,
         } as BackgroundMessage);
     } catch (error) {
-        asLog('error', error);
+        logError(error);
         return;
     }
     if (filtered) {
@@ -569,7 +570,11 @@ async function downloadButtonAction(submission: Submission) {
         submission_group.updateButtons();
         return;
     }
-    G_state_manager.setType(submission, 'downloading', { width: 0, message: 'Starting download', is_stoppable: true });
+    G_state_manager.setDownloading(submission, {
+        width: 0,
+        message: 'Starting download',
+        is_stoppable: true,
+    });
     G_download_queue.addDownload(submission);
     G_tool_tip.fade();
 }
@@ -1056,7 +1061,7 @@ class InfoBar {
 
         this.e.errors_retry?.addEventListener('click', () => {
             for (const submission_manager of G_state_manager.submission_map.values()) {
-                if (submission_manager.type === 'error') {
+                if (submission_manager.button_info.type === 'error') {
                     const submission = submission_manager.submission_info.submission;
                     this.removeError(submission);
                     downloadButtonAction(submission);
