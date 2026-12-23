@@ -14,6 +14,12 @@ Simply hover over a thumbnail on any page of the website and click the download 
 Submissions that have already been downloaded will show a green checkmark.
 <img src="./icons/check_green.svg" width=16 height=16>
 
+If you don't want to download use de filter button, so will not download them.
+<img src="./icons/Filter.svg" width=16 height=16>
+
+Change your mind, well click in the filter again.
+<img src="./icons/Filtered.svg" width=16 height=16>
+
 Check the [Wiki][wiki] for additional information.
 
 View the [Supported Sites][sites].
