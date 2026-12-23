@@ -446,12 +446,6 @@ class DownloadButton implements SubmissionAction {
         this.button = button;
         this.container = container;
     }
-    update(state: { filtered?: boolean }) {
-        this.button.disabled = Boolean(state.filtered);
-        this.button.title = state.filtered
-            ? 'This submission is filtered from downloads'
-            : 'Download this submission';
-    }
     mouseoverEvent = () => {
         this.button.classList.remove('invisible');
     };
