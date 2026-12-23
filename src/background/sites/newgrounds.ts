@@ -27,45 +27,48 @@ const newgrounds_info: SiteInfo = {
     id_type: 'string',
 };
 
-class NewgroundsUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const newgrounds_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type NewgroundsUserFolder = typeof newgrounds_metas_user_folder;
 
-class NewgroundsFile extends NewgroundsUserFolder {
-    title = '';
-    description = '';
-    submissionId = '';
-    fileName = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const newgrounds_metas_file = {
+    ...newgrounds_metas_user_folder,
+    title: '',
+    description: '',
+    submissionId: '',
+    fileName: '',
+    ext: '',
+    published: new Date(),
+    today: new Date(),
+    tags: [''],
+} satisfies PartialMetas;
+type NewgroundsFile = typeof newgrounds_metas_file;
 
-class NewgroundsArtFile extends NewgroundsFile {
-    slug = '';
-}
+const newgrounds_metas_art_file = {
+    ...newgrounds_metas_file,
+    slug: '',
+} satisfies PartialMetas;
+type NewgroundsArtFile = typeof newgrounds_metas_art_file;
 
-class NewgroundsMultiple extends NewgroundsArtFile {
-    page = '';
-}
+const newgrounds_metas_multiple = {
+    ...newgrounds_metas_art_file,
+    page: '',
+} satisfies PartialMetas;
+type NewgroundsMultiple = typeof newgrounds_metas_multiple;
 
-class NewgroundsGameFolder extends NewgroundsUserFolder {
-    title = '';
-    description = '';
-    submissionId = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const newgrounds_metas_game_folder = {
+    ...newgrounds_metas_user_folder,
+    title: '',
+    description: '',
+    submissionId: '',
+    published: new Date(),
+    today: new Date(),
+    tags: [''],
+} satisfies PartialMetas;
+type NewgroundsGameFolder = typeof newgrounds_metas_game_folder;
 
 const newgrounds_form = {
     enabled: {
@@ -77,38 +80,38 @@ const newgrounds_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new NewgroundsUserFolder()),
+        metas: newgrounds_metas_user_folder,
     },
     fileArt: {
         type: 'textarea',
         label: 'Save art file as',
         default: 'Saved/{site}/{userId}/art/art;{userId};{slug}_{submissionId}.{ext}',
-        metas: Object.keys(new NewgroundsArtFile()),
+        metas: newgrounds_metas_art_file,
     },
     fileArtMultiple: {
         type: 'textarea',
         label: 'Save multiple art files as',
         default:
             'Saved/{site}/{userId}/art/art;{userId};{slug}_{submissionId}/art;{userId};{slug}_{submissionId}_{page}.{ext}',
-        metas: Object.keys(new NewgroundsMultiple()),
+        metas: newgrounds_metas_multiple,
     },
     fileAudio: {
         type: 'textarea',
         label: 'Save audio file as',
         default: 'Saved/{site}/{userId}/audio/audio;{submissionId}_{title}_by_{userName}.{ext}',
-        metas: Object.keys(new NewgroundsFile()),
+        metas: newgrounds_metas_file,
     },
     fileMovie: {
         type: 'textarea',
         label: 'Save movie file as',
         default: 'Saved/{site}/{userId}/movies/portal;{submissionId}_{title}_by_{userName}.{ext}',
-        metas: Object.keys(new NewgroundsFile()),
+        metas: newgrounds_metas_file,
     },
     gameFolder: {
         type: 'textarea',
         label: 'Save game in folder',
         default: 'Saved/{site}/{userId}/games/portal;{submissionId}_{title}_by_{userName}/',
-        metas: Object.keys(new NewgroundsGameFolder()),
+        metas: newgrounds_metas_game_folder,
     },
 } satisfies SiteForm;
 type NewgroundsOptionsValues = SiteOptions<typeof newgrounds_form>;

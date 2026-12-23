@@ -63,7 +63,14 @@
             >
                 Syntax help
             </a>
-            <table class="metas-table" data-meta-table></table>
+            <table class="metas-table" data-meta-table>
+                <tr class="metas-header">
+                    <th></th>
+                    <th class="meta-name">Key</th>
+                    <th class="meta-type">Type</th>
+                    <th class="meta-description">Description</th>
+                </tr>
+            </table>
         </details>
     </div>
 </template>
@@ -94,6 +101,9 @@
         </td>
         <td class="meta-name">
             <code data-meta-name></code>
+        </td>
+        <td class="meta-type">
+            <code data-meta-type></code>
         </td>
         <td class="meta-description" data-meta-description></td>
     </tr>
@@ -224,7 +234,7 @@
                     <i data-flat-icon="12-download"></i>
                     Export settings
                 </button>
-                <button id="reset-options" class="blue-button" type="button">
+                <button id="reset-options" class="red-button" type="button">
                     <i data-flat-icon="12-reset"></i>
                     Reset to default
                 </button>
@@ -325,7 +335,7 @@
                 <i data-flat-icon="12-download"></i>
                 Export
             </button>
-            <button id="reset-list" class="blue-button">
+            <button id="reset-list" class="red-button">
                 <i data-flat-icon="12-reset"></i>
                 Reset
             </button>

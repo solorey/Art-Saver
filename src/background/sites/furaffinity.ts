@@ -15,26 +15,26 @@ const furaffinity_info: SiteInfo = {
     id_type: 'number',
 };
 
-class FuraffinityUserFolder {
-    site = '';
-    userName = '';
-    userId = '';
-}
+const furaffinity_metas_user_folder = {
+    site: '',
+    userName: '',
+    userId: '',
+} satisfies PartialMetas;
+type FuraffinityUserFolder = typeof furaffinity_metas_user_folder;
 
-class FuraffinityFile extends FuraffinityUserFolder {
-    title = '';
-    description = '';
-    submissionId = '';
-    fileName = '';
-    fileId = '';
-    ext = '';
-    YYYY = '';
-    MM = '';
-    DD = '';
-    hh = '';
-    mm = '';
-    ss = '';
-}
+const furaffinity_metas_file = {
+    ...furaffinity_metas_user_folder,
+    title: '',
+    description: '',
+    submissionId: '',
+    fileName: '',
+    fileId: '',
+    ext: '',
+    published: new Date(),
+    today: new Date(),
+    tags: [''],
+} satisfies PartialMetas;
+type FuraffinityFile = typeof furaffinity_metas_file;
 
 const furaffinity_form = {
     enabled: {
@@ -46,13 +46,13 @@ const furaffinity_form = {
         type: 'textarea',
         label: 'User folder',
         default: 'Saved/{site}/{userId}/',
-        metas: Object.keys(new FuraffinityUserFolder()),
+        metas: furaffinity_metas_user_folder,
     },
     file: {
         type: 'textarea',
         label: 'Save file as',
         default: 'Saved/{site}/{userId}/{fileId}_{submissionId}_{title}_by_{userName}.{ext}',
-        metas: Object.keys(new FuraffinityFile()),
+        metas: furaffinity_metas_file,
     },
 } satisfies SiteForm;
 type FuraffinityOptionsValues = SiteOptions<typeof furaffinity_form>;

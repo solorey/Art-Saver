@@ -329,6 +329,7 @@ function getNewgroundsSubmissionData(submission: Submission, dom: Document) {
     if (!date_string) {
         throw new Error('Date not found');
     }
+    const published = new Date(date_string);
 
     const submission_id = dom
         .querySelector<HTMLElement>('[data-statistics]')
@@ -338,6 +339,8 @@ function getNewgroundsSubmissionData(submission: Submission, dom: Document) {
         throw new Error('Submission ID not found');
     }
 
+    const tags = [...dom.querySelectorAll('dd.tags a')].map((a) => a.textContent.trim());
+
     const meta: NewgroundsSubmissionMeta = {
         site: newgrounds_info.site,
         userId: user_id,
@@ -345,7 +348,9 @@ function getNewgroundsSubmissionData(submission: Submission, dom: Document) {
         submissionId: submission_id,
         title,
         description,
-        ...timeParse(date_string),
+        published,
+        today: new Date(),
+        tags,
     };
 
     const info: SubmissionInfo = {

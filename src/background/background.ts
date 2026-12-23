@@ -182,7 +182,7 @@ function sortSiteUsers(site: Site, users: User[]) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function sortSiteSubmissions(site: Site, submissions: Submission[]) {
-    if (site === 'twitter' || site === 'baraag') {
+    if (site === 'twitter') {
         return submissions
             .map(BigInt)
             .sort((a, b) => (a > b ? 1 : a === b ? 0 : -1))
@@ -420,7 +420,7 @@ browser.runtime.onInstalled.addListener((details) => {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function initialBackgroundSetup(details: Browser.Runtime.OnInstalledDetailsType) {
-    await Promise.all([setupStates(), setupOptionsStorage(), initializeDB()]);
+    await Promise.all([setupStates(), initializeDB()]);
     if (isVersionLessThan(details.previousVersion, '2.0.0')) {
         await upgradeToVersion2();
     }
@@ -436,6 +436,13 @@ async function initialBackgroundSetup(details: Browser.Runtime.OnInstalledDetail
     if (isVersionLessThan(details.previousVersion, '2.6.0')) {
         await fixPadMod();
     }
+
+    if (isVersionLessThan(details.previousVersion, '2.13.0')) {
+        await migrateWritingTemplates();
+        await updatePublishedMeta();
+    }
+
+    await setupOptionsStorage();
 
     if (details.reason === 'install') {
         browser.runtime.openOptionsPage();
@@ -612,16 +619,34 @@ async function changeBlueskyId() {
 // swap the '<' '>' symbols in the pad modifier to match other languages
 async function fixPadMod() {
     const stored_options = await getOptionsStorage(SITES);
-    for (const site of SITES) {
-        const site_options = stored_options[site];
+
+    const change_list = {
+        bluesky: ['userFolder', 'file', 'multiple'],
+        deviantart: [
+            'userFolder',
+            'file',
+            'multiple',
+            'literatureHTML',
+            'literatureText',
+            'stashFile',
+            'stashLiteratureHTML',
+            'stashLiteratureText',
+        ],
+        furaffinity: ['userFolder', 'file'],
+        inkbunny: ['userFolder', 'file', 'multiple'],
+        itaku: ['userFolder', 'file'],
+        newgrounds: ['userFolder', 'fileArt', 'fileArtMultiple', 'fileAudio', 'fileMovie', 'gameFolder'],
+        pixiv: ['userFolder', 'file', 'multiple'],
+        twitter: ['userFolder', 'file', 'multiple'],
+    };
+
+    for (const [site, option_keys] of Object.entries(change_list)) {
+        const site_options = stored_options[site as Site];
         if (site_options) {
-            const text_options = Object.entries(SITES_FORMS[site])
-                .filter(([_, value]) => value.type === 'textarea')
-                .map(([key]) => key);
-            for (const text_option of text_options) {
-                const value = site_options[text_option] as string | undefined;
-                if (value) {
-                    site_options[text_option] = value.replace(
+            for (const key of option_keys) {
+                const value = site_options[key];
+                if (typeof value === 'string' && value.length > 0) {
+                    site_options[key] = value.replace(
                         /{([a-zA-Z]+\^?)(!.+?)?}/g,
                         (match: string, p1: string, p2: string) => {
                             if (!p2) {
@@ -638,6 +663,79 @@ async function fixPadMod() {
                             );
                             return `{${p1}${p2_new}}`;
                         },
+                    );
+                }
+            }
+        }
+    }
+    await setOptionsStorage(stored_options);
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+async function migrateWritingTemplates() {
+    const options = await getOptionsStorage(['deviantart', 'inkbunny']);
+    const deviantart = options.deviantart;
+    if (deviantart) {
+        const literature_template =
+            deviantart.literature === 'txt' ? deviantart.literatureText : deviantart.literatureHTML;
+        if (typeof literature_template === 'string') {
+            deviantart.literatureTemplate = literature_template;
+        }
+        const stash_template =
+            deviantart.literature === 'txt' ? deviantart.stashLiteratureText : deviantart.stashLiteratureHTML;
+        if (typeof stash_template === 'string') {
+            deviantart.stashLiteratureTemplate = stash_template;
+        }
+    }
+
+    const inkbunny = options.inkbunny;
+    if (inkbunny) {
+        const writing_template = inkbunny.writing === 'txt' ? inkbunny.writingText : inkbunny.writingHTML;
+        if (typeof writing_template === 'string') {
+            inkbunny.writingTemplate = writing_template;
+        }
+    }
+
+    await setOptionsStorage(options);
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+// remove old date part metas in favor of using the new published meta
+async function updatePublishedMeta() {
+    const stored_options = await getOptionsStorage(SITES);
+    const date_formats = {
+        YYYY: '%Y',
+        MM: '%m',
+        DD: '%d',
+        hh: '%H',
+        mm: '%M',
+        ss: '%S',
+    };
+
+    const change_list = {
+        bluesky: ['file', 'multiple'],
+        deviantart: ['file', 'multiple', 'literatureTemplate', 'stashFile', 'stashMultiple', 'stashLiteratureTemplate'],
+        furaffinity: ['file'],
+        inkbunny: ['file', 'multiple', 'writingTemplate'],
+        instagram: ['file', 'multiple'],
+        itaku: ['file'],
+        newgrounds: ['fileArt', 'fileArtMultiple', 'fileAudio', 'fileMovie', 'gameFolder'],
+        pixiv: ['file', 'multiple'],
+        twitter: ['file', 'multiple'],
+    };
+
+    for (const [site, option_keys] of Object.entries(change_list)) {
+        const site_options = stored_options[site as Site];
+        if (site_options) {
+            for (const key of option_keys) {
+                const value = site_options[key];
+                if (typeof value === 'string') {
+                    site_options[key] = value.replace(
+                        /{(YYYY|MM|DD|hh|mm|ss)(\^?)(?=[:!}])/g,
+                        (_match: string, key: keyof typeof date_formats, parent: string) =>
+                            `{published${parent}:${date_formats[key]}`,
                     );
                 }
             }
@@ -835,11 +933,30 @@ async function downloadBlob(blob: Blob, path: string, cookie_store?: string) {
         conflictAction: stored_global.conflict as Browser.Downloads.FilenameConflictAction,
         saveAs: stored_global.saveAs,
     };
-    if (browser.cookies && cookie_store && cookie_store !== 'firefox-private') {
+    if (cookie_store === 'firefox-private') {
+        options.incognito = true;
+    } else {
         options.cookieStoreId = cookie_store;
     }
     try {
-        return await browser.downloads.download(options);
+        const download_id = await browser.downloads.download(options);
+        const listener = new Promise<number>((resolve, reject) => {
+            const callbackfn = (delta: Browser.Downloads.OnChangedDownloadDeltaType) => {
+                if (delta.id !== download_id) {
+                    return;
+                }
+                if (delta.state?.current === 'complete') {
+                    browser.downloads.onChanged.removeListener(callbackfn);
+                    resolve(download_id);
+                }
+                if (delta.error?.current) {
+                    browser.downloads.onChanged.removeListener(callbackfn);
+                    reject(new Error(delta.error.current));
+                }
+            };
+            browser.downloads.onChanged.addListener(callbackfn);
+        });
+        return await listener;
     } catch (error) {
         // return undefined if the download was canceled by the user
         if ((error as Error).message.includes('canceled')) {

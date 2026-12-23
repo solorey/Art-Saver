@@ -3,7 +3,6 @@ const SITES_KEYS = {
     newgrounds: '',
     twitter: '',
     bluesky: '',
-    baraag: '',
     instagram: '',
     itaku: '',
     pixiv: '',

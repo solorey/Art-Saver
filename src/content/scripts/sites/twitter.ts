@@ -134,10 +134,11 @@ var getPageInfo = async () => {
     let user: string | undefined;
 
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href.split('/')[3];
-    if (/\.com\/(?:\w+|i\/web)\/status\/\d+/.test(url)) {
+    const url_regex = /\.com\/(?:(\w+)|i\/web)\/status\/\d+/.exec(url);
+    if (url_regex) {
         page = 'submission';
         has_user = true;
-        user = canonical;
+        user = canonical ?? url_regex[1];
     } else if (
         document.querySelector(
             isTwitterNewLayout() ? '[property="profile:username"]' : '[data-testid="UserProfileSchema-test"]',
@@ -245,6 +246,9 @@ async function checkTwitter() {
     if (page.page === 'submission' && page.user && /\/(?:photo|video)\//.test(page.url)) {
         checkTwitterSubmissionPage(page.url, page.user);
     }
+    if (/\/|mediaviewer(?:$|\?)/.test(page.url)) {
+        checkTwitterMediaViewer();
+    }
     checkTwitterPage();
     checkTwitterMediaGrid();
 }
@@ -254,11 +258,11 @@ async function checkTwitter() {
 function checkTwitterPage() {
     if (isTwitterNewLayout()) {
         for (const tweet of document.querySelectorAll<HTMLElement>(
-            'li[data-index] [data-href*="/status/"], li[data-index] > div:only-of-type:has(> article)',
+            'li[data-index] [data-href*="/status/"], li[data-index] > div:only-of-type > div:only-of-type:has(> article)',
         )) {
             const has_media =
                 tweet?.querySelector(
-                    '[src^="https://pbs.twimg.com/media/"], [src^="https://pbs.twimg.com/amplify_video_thumb/"], [src^="https://video.twimg.com/tweet_video/"], [poster^="https://pbs.twimg.com/amplify_video_thumb/"]',
+                    '[src^="https://pbs.twimg.com/media/"], [src^="https://pbs.twimg.com/amplify_video_thumb/"], [src^="https://video.twimg.com/tweet_video/"], [poster^="https://pbs.twimg.com/amplify_video_thumb/"], [poster^="https://pbs.twimg.com/ext_tw_video_thumb/"]',
                 ) &&
                 // tweet media is just a quote
                 !tweet.querySelector('.empty\\:hidden > [data-slot="embedded-tweet-frame"]:only-child');
@@ -327,7 +331,8 @@ function checkTwitterThumbnailNew(element: HTMLElement) {
         // status & timeline media
         '.gap-3.empty\\:hidden .after\\:pointer-events-none',
         // carousel media
-        '[class*="group/slides"]',
+        // .group/slides is also used in the reply box
+        '[class*="group/slides"]:has(img)',
         // quote media
         '.mx-auto[style^="aspect-ratio:"]',
         // quote small media
@@ -421,6 +426,34 @@ function checkTwitterSubmissionPage(url: string, user: User) {
     createButton(info, media_element, { screen: false });
 }
 
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+function checkTwitterMediaViewer() {
+    for (const element of document.querySelectorAll<HTMLElement>(
+        '[data-top-chrome-follow] + [data-input-modality] [data-theme] > div',
+    )) {
+        const link =
+            element.querySelector('[data-href]')?.getAttribute('data-href') ??
+            element.querySelector<HTMLAnchorElement>('a[href*="/status/"]')?.href;
+        if (!link) {
+            G_check_log.log(element, 'Link not found');
+            continue;
+        }
+        const regex_result = /\/([^/]+)\/status\/(\d+)/.exec(link);
+        if (!regex_result) {
+            G_check_log.log(element, 'Link does not match RegExp');
+            continue;
+        }
+
+        const info = {
+            site: twitter_info.site,
+            user: regex_result[1].toLowerCase(),
+            submission: regex_result[2],
+        };
+        createButton(info, element, { screen: false });
+    }
+}
+
 //---------------------------------------------------------------------------------------------------------------------
 // main download function
 //---------------------------------------------------------------------------------------------------------------------
@@ -478,7 +511,7 @@ function extractTweet(submission: Submission, obj: any) {
         (instruction: any) => instruction.type === 'TimelineAddEntries',
     )?.entries;
     if (!entries) {
-        asLog('error', 'Unexpected api response. Received:', obj);
+        logError('Unexpected api response. Received:', obj);
         throw new Error('Unable to find tweet data');
     }
     for (const entry of entries) {
@@ -510,7 +543,15 @@ function getTwitterSubmissionData(submission: Submission, obj: any) {
     // short url is added at end of full_text but not shown on page. remove it
     const description = (obj.legacy.full_text.trim().replace(/\s+/g, ' ') ?? '').split(' ').slice(0, -1).join(' ');
 
-    const date_time = timeParse(obj.legacy.created_at);
+    const published = new Date(obj.legacy.created_at);
+
+    const tags: string[] = [];
+    for (const tag of obj.legacy.entities?.hashtags ?? []) {
+        const text = tag.text;
+        if (text && !tags.includes(text)) {
+            tags.push(text);
+        }
+    }
 
     const meta: TwitterSubmissionMeta = {
         description,
@@ -518,7 +559,9 @@ function getTwitterSubmissionData(submission: Submission, obj: any) {
         userId: user_id,
         userName: user_name,
         submissionId: `${submission}`,
-        ...date_time,
+        published,
+        today: new Date(),
+        tags,
     };
 
     const info: SubmissionInfo = {

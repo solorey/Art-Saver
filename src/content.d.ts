@@ -1,28 +1,24 @@
-type ButtonState = Record<string, any>;
-type ButtonType = 'check' | 'waiting' | 'download' | 'downloading' | 'error';
+type ControlButton = CheckButton | DownloadButton | WaitingButton | DownloadingButton | ErrorButton;
+
+type AddCheckButton = Pick<CheckButton, 'type' | 'state'>;
+type AddDownloadButton = Pick<DownloadButton, 'type'>;
+type AddButton = AddCheckButton | AddDownloadButton;
+
+type SetCheckButton = Pick<CheckButton, 'type' | 'state'>;
+type SetWaitingButton = Pick<WaitingButton, 'type'>;
+type SetDownloadButton = Pick<DownloadButton, 'type'>;
+type SetDownloadingButton = Pick<DownloadingButton, 'type' | 'state'>;
+type SetErrorButton = Pick<ErrorButton, 'type' | 'state'>;
+type SetButton = SetCheckButton | SetWaitingButton | SetDownloadButton | SetDownloadingButton | SetErrorButton;
+
+type UpdateCheckButton = Pick<CheckButton, 'type'> & { state: Partial<CheckButton['state']> };
+type UpdateDownloadingButton = Pick<DownloadingButton, 'type'> & { state: Partial<DownloadingButton['state']> };
+type UpdateErrorButton = Pick<ErrorButton, 'type'> & { state: Partial<ErrorButton['state']> };
+type UpdateButton = UpdateCheckButton | UpdateDownloadingButton | UpdateErrorButton;
+
 type ContainerOptions = {
     screen: boolean;
 };
-type SubmissionAction = {
-    info: SubmissionInfo;
-    type: ButtonType;
-    parent: HTMLElement;
-    container: HTMLElement;
-    options: ContainerOptions;
-    update?: (o: ButtonState) => void;
-    remove: () => void;
-};
-interface CheckButtonState extends ButtonState {
-    saved_user: User;
-}
-interface DownloadingButtonState extends ButtonState {
-    message: string;
-    width: number;
-    is_stoppable: boolean;
-}
-interface ErrorButtonState extends ButtonState {
-    message: string;
-}
 
 type PageInfo = {
     site: Site;
@@ -173,12 +169,12 @@ type OptionsMessage = { action: 'options_db_update'; site: Site };
 
 type GIFLib = {
     addFrame: (img: ImageData, options: { delay: number }) => void;
-    on: (event: string, callback: (blob: Blob) => void) => void;
+    on: (event: string, callbackfn: (blob: Blob) => void) => void;
     render: () => void;
 };
 type WhammyLib = {
     add: (data: string, delay: number) => void;
-    compile: (flag: boolean, callback: (blob: Blob) => void) => void;
+    compile: (flag: boolean, callbackfn: (blob: Blob) => void) => void;
 };
 type DOMPurifyLib = {
     sanitize: (content: HTMLElement | string, params?: any) => any;

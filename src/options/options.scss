@@ -637,7 +637,16 @@ form {
     }
 }
 
+.metas-header {
+    background-color: var(--color-2);
+    > th {
+        text-align: start;
+    }
+}
 .meta-name {
+    padding-inline: b.urem(6);
+}
+.meta-type {
     padding-inline: b.urem(6);
 }
 
@@ -921,13 +930,22 @@ form {
     @extend %side-button;
 }
 
-.blue-button {
+%color-button {
     --color-text: var(--color-base-text-light);
 
-    @include b.p-click-colors(3, 2, 4, 'blue');
     @extend %side-button;
 
     display: grid;
     grid-template-columns: auto 1fr;
     gap: b.urem(6);
+}
+
+.blue-button {
+    @include b.p-click-colors(3, 2, 4, 'blue');
+    @extend %color-button;
+}
+
+.red-button {
+    @include b.p-click-colors(3, 2, 4, 'red');
+    @extend %color-button;
 }

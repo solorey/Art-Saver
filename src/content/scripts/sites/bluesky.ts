@@ -286,7 +286,19 @@ function getBlueskySubmissionData(submission: Submission, obj: any) {
     const user_id = obj.thread.post.author.handle;
     const description = obj.thread.post.record.text.trim().replace(/\s+/g, ' ');
 
-    const date_time = timeParse(obj.thread.post.record.createdAt);
+    const published = new Date(obj.thread.post.record.createdAt);
+
+    const tags: string[] = [];
+    const facets = obj.thread.post.record.facets ?? [];
+    for (const facet of facets) {
+        const features = facet.features ?? [];
+        for (const feature of features) {
+            const tag = feature.tag;
+            if (tag && !tags.includes(tag)) {
+                tags.push(tag);
+            }
+        }
+    }
 
     const meta: BlueskySubmissionMeta = {
         description,
@@ -295,7 +307,9 @@ function getBlueskySubmissionData(submission: Submission, obj: any) {
         userName: user_name,
         userDid: split[1],
         submissionId: split[0],
-        ...date_time,
+        published,
+        today: new Date(),
+        tags,
     };
 
     const info: SubmissionInfo = {

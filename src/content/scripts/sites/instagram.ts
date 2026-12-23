@@ -375,9 +375,14 @@ function getInstagramSubmissionData(submission: Submission, obj: any) {
     const user_name = obj.user.full_name;
     const user_id = obj.user.username;
 
-    const description = obj.caption?.text?.trim().replace(/\s+/g, ' ') ?? '';
+    const description: string = obj.caption?.text?.trim().replace(/\s+/g, ' ') ?? '';
 
-    const date_time = timeParse(obj.taken_at * 1000);
+    const published = new Date(obj.taken_at * 1000);
+
+    const tags = description
+        .matchAll(/#(\w+)/g)
+        .map((match) => match[1])
+        .toArray();
 
     const meta: InstagramSubmissionMeta = {
         description,
@@ -385,7 +390,9 @@ function getInstagramSubmissionData(submission: Submission, obj: any) {
         userId: user_id,
         userName: user_name,
         submissionId: `${submission}`,
-        ...date_time,
+        published,
+        today: new Date(),
+        tags,
     };
 
     const info: SubmissionInfo = {

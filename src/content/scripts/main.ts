@@ -31,7 +31,7 @@ async function main() {
 
     document.addEventListener('keydown', onDocumentKeyEvent);
 
-    asLog('info', `Checking ${G_site_info.label}`);
+    logInfo(`Checking ${G_site_info.label}`);
     startChecking();
 }
 
@@ -69,7 +69,7 @@ function reloadCleanUp() {
             main(),
         ]);
     } catch (error) {
-        asLog('error', error);
+        logError(error);
     }
 })();
 
@@ -144,7 +144,7 @@ function onDocumentKeyEvent(event: KeyboardEvent) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-function asLog(type: LogType, ...obj: any[]) {
+function log(type: LogType, ...obj: any[]) {
     const level = Number(G_options.logLevel);
     if (level === 0) {
         return;
@@ -164,6 +164,18 @@ function asLog(type: LogType, ...obj: any[]) {
     } else if (type === 'debug' && level >= 4) {
         console.debug(...message_items);
     }
+}
+function logDebug(...data: any[]) {
+    log('debug', ...data);
+}
+function logInfo(...data: any[]) {
+    log('info', ...data);
+}
+function logWarn(...data: any[]) {
+    log('warn', ...data);
+}
+function logError(...data: any[]) {
+    log('error', ...data);
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -403,9 +415,9 @@ async function createButton(info: SubmissionInfo, parent: HTMLElement, options?:
         return;
     }
     if (saved_user) {
-        G_state_manager.addSubmissionButton(info, 'check', parent, options, { saved_user });
+        G_state_manager.addCheck(info, { saved_user }, parent, options);
     } else {
-        G_state_manager.addSubmissionButton(info, 'download', parent, options);
+        G_state_manager.addDownload(info, parent, options);
     }
     G_state_manager.addFilterButton(info, parent, filtered);
 }
@@ -413,7 +425,8 @@ async function createButton(info: SubmissionInfo, parent: HTMLElement, options?:
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function recheckSubmission(submission_manager: SubmissionManager) {
-    const submission = submission_manager.info.submission;
+    const submission = submission_manager.submission_info.submission;
+    const saved_user = await checkUserForSubmission(submission_manager.submission_info);
     const type = submission_manager.type;
     const filtered: boolean = await browser.runtime.sendMessage({
         action: 'background_is_submission_filtered',
@@ -423,14 +436,12 @@ async function recheckSubmission(submission_manager: SubmissionManager) {
     submission_manager.updateButtons();
     const saved_user = await checkUserForSubmission(submission_manager.info);
     if (saved_user && type !== 'check') {
-        G_state_manager.setType(submission, 'check', {
-            saved_user,
-        });
+        G_state_manager.setCheck(submission, { saved_user });
         if (type === 'error') {
             G_info_bar.removeError(submission);
         }
     } else if (!saved_user && ['waiting', 'check'].includes(type)) {
-        G_state_manager.setType(submission, 'download');
+        G_state_manager.setDownload(submission);
     }
 }
 
@@ -483,9 +494,6 @@ async function pollElement<K extends keyof HTMLElementTagNameMap>(
     selectors: K,
 ): Promise<HTMLElementTagNameMap[K]>;
 async function pollElement<E extends Element = Element>(parent: ParentNode, selectors: string): Promise<E>;
-
-//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
 async function pollElement<E extends Element = Element>(parent: ParentNode, selectors: string): Promise<E> {
     let element = parent.querySelector<E>(selectors);
     while (!element) {
@@ -517,21 +525,6 @@ async function timer(seconds: number) {
     return await new Promise<void>((resolve) => {
         setTimeout(resolve, seconds * 1000);
     });
-}
-
-//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-function timeParse(value: string | number | Date) {
-    const time = new Date(value);
-    const pad = (n: number) => `${n}`.padStart(2, '0');
-    return {
-        YYYY: pad(time.getUTCFullYear()),
-        MM: pad(time.getUTCMonth() + 1),
-        DD: pad(time.getUTCDate()),
-        hh: pad(time.getUTCHours()),
-        mm: pad(time.getUTCMinutes()),
-        ss: pad(time.getUTCSeconds()),
-    };
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -612,154 +605,6 @@ async function handleDownloads(downloads: DownloadInfo[], init?: RequestInit, pr
 }
 
 //---------------------------------------------------------------------------------------------------------------------
-// filename creation
-//---------------------------------------------------------------------------------------------------------------------
-
-// replace illegal filename characters
-function sanitizePathComponent(text: string) {
-    return text
-        .replaceAll('\\', '＼') // \uff3c
-        .replaceAll('/', '／') // \uff0f
-        .replaceAll(':', '：') // \uff1a
-        .replaceAll('*', '＊') // \uff0a
-        .replaceAll('?', '？') // \uff1f
-        .replaceAll('"', '＂') // \uff02
-        .replaceAll('<', '＜') // \uff1c
-        .replaceAll('>', '＞') // \uff1e
-        .replaceAll('|', '｜') // \uff5c
-        .replaceAll('%', '％') // \uff05 // firefox automatically sets '%' to '_'
-        .replaceAll(/[\u00a0\u202f]/g, ' ') // no-break space, narrow NBSP
-        .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, ''); // remove zero width and bidirectional formatting characters.
-    // not illegal in windows but firefox errors when trying to download a filename with them.
-}
-
-//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-function renderTemplate(template: string, type: string, ...metas: MetaRecord[]) {
-    type MetaMod = {
-        re: RegExp;
-        fn: (value: string, re: RegExpExecArray) => string;
-    };
-    const mods: MetaMod[] = [
-        // upper
-        {
-            re: /u/,
-            fn: (value, re) => {
-                return value.toUpperCase();
-            },
-        },
-        // lower
-        {
-            re: /l/,
-            fn: (value, re) => {
-                return value.toLowerCase();
-            },
-        },
-        // add
-        {
-            re: /[+-]\d+/,
-            fn: (value, re) => {
-                return `${BigInt(value) + BigInt(re[0])}`;
-            },
-        },
-        // base
-        {
-            re: /b(\d\d?)/,
-            fn: (value, re) => {
-                const radix = Number(re[1]);
-                if (radix >= 2 && radix <= 36) {
-                    return BigInt(value).toString(radix);
-                }
-                return value;
-            },
-        },
-        // pad
-        {
-            re: /(.?)([<>])(\d+)/,
-            fn: (value, re) => {
-                const fill = re[1] || ' ';
-                const direction = re[2];
-                const length = Number(re[3]);
-                if (direction === '>') {
-                    return value.padStart(length, fill);
-                } else if (direction === '<') {
-                    return value.padEnd(length, fill);
-                }
-                return value;
-            },
-        },
-        // slice
-        {
-            re: /\[(-?\d+)?:(-?\d+)?\]/,
-            fn: (value, re) => {
-                const start = re[1] ? Number(re[1]) : undefined;
-                const end = re[2] ? Number(re[2]) : undefined;
-                return value.slice(start, end);
-            },
-        },
-        // substitute
-        {
-            re: /s\/((?:\\\/|[^/])*)\/((?:\\\/|[^/])*)\/([gimsuv]*)/,
-            fn: (value, re) => {
-                // unescape forward slashes
-                const search = re[1].replaceAll('\\/', '/');
-                const replacement = re[2].replaceAll('\\/', '/');
-                const flags = re[3];
-                try {
-                    return value.replace(new RegExp(search, flags), replacement);
-                } catch (error) {
-                    asLog('error', `Invalid RegExp in substitute modifier: ${re[0]}`);
-                    return value;
-                }
-            },
-        },
-    ];
-
-    const mod_regex = new RegExp(`!(${mods.map((mod) => mod.re.source).join('|')})`, 'g');
-
-    let text = template.replace(/{([a-zA-Z]+)(\^)?(?:!.+?)?}/g, (match: string, p1: string, p2: string) => {
-        const meta_value = p2 ? metas[1][p1] : metas[0][p1];
-        if (meta_value == null) {
-            return match;
-        }
-        let value = meta_value;
-        if (type === 'path') {
-            value = sanitizePathComponent(value);
-            if (G_options.replace) {
-                value = value.replace(/\s/g, '_');
-            }
-        }
-
-        for (const result of match.matchAll(mod_regex)) {
-            for (const { re, fn } of mods) {
-                const re_result = new RegExp(`^${re.source}$`).exec(result[1]);
-                if (re_result) {
-                    value = fn(value, re_result);
-                    break;
-                }
-            }
-        }
-        return value;
-    });
-
-    if (type === 'path') {
-        text = text
-            .split('/')
-            .map((p) => p.trim().replace(/^\./, '．').replace(/\s+/g, ' '))
-            .join('/')
-            .replaceAll('./', '．/'); // \uff0e
-    }
-
-    return text;
-}
-
-//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-function renderPath(template: string, ...metas: MetaRecord[]) {
-    return renderTemplate(template, 'path', ...metas);
-}
-
-//---------------------------------------------------------------------------------------------------------------------
 // message listener functions
 //---------------------------------------------------------------------------------------------------------------------
 
@@ -821,7 +666,7 @@ function documentPositionComparator(a: HTMLElement, b: HTMLElement) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function downloadAll() {
-    G_state_manager.cleanSubmissions();
+    G_state_manager.clean();
     // download in document listed order
     const download_list: { submission: Submission; element: HTMLElement }[] = [];
     for (const [submission, submission_manager] of G_state_manager.submission_map) {
@@ -844,7 +689,7 @@ function downloadAll() {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function refreshButtons() {
-    G_state_manager.cleanSubmissions();
+    G_state_manager.clean();
     for (const [submission, submission_manager] of G_state_manager.submission_map) {
         if (submission_manager.type === 'error') {
             errorButtonAction(submission);
@@ -859,7 +704,7 @@ function getPageStats() {
         checks: 0,
         downloads: 0,
     };
-    G_state_manager.cleanSubmissions();
+    G_state_manager.clean();
     for (const submission_manager of G_state_manager.submission_map.values()) {
         if (submission_manager.type === 'check') {
             stats.checks += 1;

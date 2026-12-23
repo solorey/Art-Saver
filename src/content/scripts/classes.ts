@@ -24,7 +24,7 @@ class FunctionThrottler {
         try {
             await this.callbackfn();
         } catch (error) {
-            asLog('error', error);
+            logError(error);
         }
         if (this.continue_running) {
             this.waitThenRun();
@@ -125,30 +125,26 @@ class StateManager {
     submission_map = new Map<Submission, SubmissionManager>();
     is_updating = false;
     continue_updating = false;
-    addSubmissionButton(
-        info: SubmissionInfo,
-        type: 'check',
-        parent: HTMLElement,
-        options: ContainerOptions,
-        state: CheckButtonState,
-    ): void;
-    addSubmissionButton(info: SubmissionInfo, type: 'download', parent: HTMLElement, options: ContainerOptions): void;
-    addSubmissionButton(
-        info: SubmissionInfo,
-        type: ButtonType,
-        parent: HTMLElement,
-        options: ContainerOptions,
-        state?: ButtonState,
-    ) {
-        let submission_group = this.submission_map.get(info.submission);
+    add(submission_info: SubmissionInfo, button_info: AddButton, parent: HTMLElement, options: ContainerOptions) {
+        let submission_group = this.submission_map.get(submission_info.submission);
         if (!submission_group) {
-            submission_group = new SubmissionManager(info, type, state);
-            this.submission_map.set(info.submission, submission_group);
-        } else if (!submission_group.info.user) {
-            submission_group.info.user = info.user;
+            submission_group = new SubmissionManager(submission_info, button_info);
+            this.submission_map.set(submission_info.submission, submission_group);
+        } else if (!submission_group.submission_info.user) {
+            submission_group.submission_info.user = submission_info.user;
         }
-        const button = submission_group.addButton(parent, options);
-        return button;
+        return submission_group.addButton(parent, options);
+    }
+    addCheck(
+        submission_info: SubmissionInfo,
+        state: CheckButton['state'],
+        parent: HTMLElement,
+        options: ContainerOptions,
+    ) {
+        return this.add(submission_info, { type: 'check', state }, parent, options);
+    }
+    addDownload(submission_info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
+        return this.add(submission_info, { type: 'download' }, parent, options);
     }
     addFilterButton(info: SubmissionInfo, parent: HTMLElement, filtered: boolean) {
         const submission_group = this.submission_map.get(info.submission);
@@ -174,50 +170,57 @@ class StateManager {
         }
         this.is_updating = true;
         window.requestAnimationFrame(() => {
-            this.updateSubmissions();
+            this.run();
         });
     }
-    updateSubmissions() {
+    run() {
         this.continue_updating = false;
-        this.cleanSubmissions();
+        this.clean();
         for (const submission_group of this.submission_map.values()) {
             submission_group.updateButtons();
         }
         if (this.continue_updating) {
             window.requestAnimationFrame(() => {
-                this.updateSubmissions();
+                this.run();
             });
         } else {
             this.is_updating = false;
         }
     }
-    setType(submission: Submission, type: 'check', state: CheckButtonState): void;
-    setType(submission: Submission, type: 'downloading', state: DownloadingButtonState): void;
-    setType(submission: Submission, type: 'download'): void;
-    setType(submission: Submission, type: 'waiting'): void;
-    setType(submission: Submission, type: 'error', state: ErrorButtonState): void;
-    setType(submission: Submission, type: ButtonType, state?: ButtonState) {
+    set(submission: Submission, button_info: SetButton) {
         const submission_group = this.submission_map.get(submission);
         if (submission_group) {
-            submission_group.type = type;
-            if (state) {
-                submission_group.state = state;
-            }
+            submission_group.button_info = button_info;
         }
         this.runUpdateLoop();
     }
-    updateState(submission: Submission, type: 'check', state: Partial<CheckButtonState>): void;
-    updateState(submission: Submission, type: 'downloading', state: Partial<DownloadingButtonState>): void;
-    updateState(submission: Submission, type: 'error', state: Partial<ErrorButtonState>): void;
-    updateState(submission: Submission, type: ButtonType, state: Partial<ButtonState>) {
-        const submission_group = this.submission_map.get(submission);
-        if (submission_group && submission_group.type === type) {
-            submission_group.state = {
-                ...submission_group.state,
-                ...state,
+    setCheck(submission: Submission, state: CheckButton['state']) {
+        this.set(submission, { type: 'check', state });
+    }
+    setDownload(submission: Submission) {
+        this.set(submission, { type: 'download' });
+    }
+    setDownloading(submission: Submission, state: DownloadingButton['state']) {
+        this.set(submission, { type: 'downloading', state });
+    }
+    setWaiting(submission: Submission) {
+        this.set(submission, { type: 'waiting' });
+    }
+    setError(submission: Submission, state: ErrorButton['state']) {
+        this.set(submission, { type: 'error', state });
+    }
+    update(submission: Submission, button_info: UpdateButton) {
+        const current_info = this.submission_map.get(submission)?.button_info;
+        if (current_info && current_info.type === button_info.type) {
+            current_info.state = {
+                ...current_info.state,
+                ...button_info.state,
             };
         }
         this.runUpdateLoop();
+    }
+    updateDownloading(submission: Submission, state: Partial<DownloadingButton['state']>) {
+        this.update(submission, { type: 'downloading', state });
     }
 }
 
@@ -236,26 +239,27 @@ class SubmissionManager {
         this.state = state ?? {};
     }
     addButton(parent: HTMLElement, options: ContainerOptions) {
-        let button: SubmissionAction;
-        switch (this.type) {
+        let button;
+        switch (this.button_info.type) {
             case 'check':
-                button = new CheckButton(this.info, parent, options);
+                button = new CheckButton(this.submission_info, parent, options);
                 break;
             case 'download':
-                button = new DownloadButton(this.info, parent, options);
+                button = new DownloadButton(this.submission_info, parent, options);
                 break;
             case 'waiting':
-                button = new WaitingButton(this.info, parent, options);
+                button = new WaitingButton(this.submission_info, parent, options);
                 break;
             case 'downloading':
-                button = new DownloadingButton(this.info, parent, options);
+                button = new DownloadingButton(this.submission_info, parent, options);
                 break;
             case 'error':
-                button = new ErrorButton(this.info, parent, options);
+                button = new ErrorButton(this.submission_info, parent, options);
                 break;
         }
-        button.container.setAttribute('data-submission', `${this.info.submission}`);
-        button.update?.(this.state);
+        if ('update' in button && 'state' in this.button_info) {
+            button.update(this.button_info.state);
+        }
         this.buttons.push(button);
         return button;
     }
@@ -278,7 +282,13 @@ class SubmissionManager {
         const current_buttons = this.buttons;
         this.buttons = [];
         for (const button of current_buttons) {
-            if (button.type !== this.type) {
+            if (button.type === this.button_info.type) {
+                button.info = this.submission_info;
+                if ('update' in button && 'state' in this.button_info) {
+                    button.update(this.button_info.state);
+                }
+                this.buttons.push(button);
+            } else {
                 button.remove();
                 this.addButton(button.parent, button.options);
             } else {
@@ -293,11 +303,14 @@ class SubmissionManager {
     }
     cleanButtons() {
         // clean disconnected nodes
-        const buttons: SubmissionAction[] = [];
+        const buttons = [];
         for (const button of this.buttons) {
             if (!button.container.isConnected) {
                 button.remove();
                 continue;
+            }
+            if (button.container.parentElement !== button.parent) {
+                button.parent.append(button.container);
             }
             buttons.push(button);
         }
@@ -316,8 +329,11 @@ class SubmissionManager {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-class CheckButton implements SubmissionAction {
-    type: ButtonType = 'check';
+class CheckButton {
+    type = 'check' as const;
+    state: {
+        saved_user: User;
+    };
 
     info: SubmissionInfo;
     parent: HTMLElement;
@@ -325,11 +341,10 @@ class CheckButton implements SubmissionAction {
 
     button: HTMLButtonElement;
     container: HTMLElement;
-    saved_user: User;
 
     constructor(info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
         this.info = info;
-        this.saved_user = info.user;
+        this.state = { saved_user: info.user };
         this.options = options;
 
         const { container, shadow } = initalButtonContainer();
@@ -337,7 +352,7 @@ class CheckButton implements SubmissionAction {
         const button = document.createElement('button');
         button.setAttribute('class', 'action-button icon-check');
         button.addEventListener('mouseover', () => {
-            G_tool_tip.showSubmission(button, this.saved_user, this.info.submission);
+            G_tool_tip.showSubmission(button, this.state.saved_user, this.info.submission);
         });
         button.addEventListener('mouseout', () => {
             G_tool_tip.fade();
@@ -366,20 +381,14 @@ class CheckButton implements SubmissionAction {
         this.button = button;
         this.container = container;
         this.parent = parent;
-        this.setColor();
     }
-    setColor() {
+    update(new_state: Partial<CheckButton['state']>) {
+        this.state = { ...this.state, ...new_state };
         // sometimes the user may be an empty string if no user was found
         this.button.setAttribute(
             'data-color',
-            !this.info.user || this.info.user === this.saved_user ? 'green' : 'yellow',
+            !this.info.user || this.info.user === this.state.saved_user ? 'green' : 'yellow',
         );
-    }
-    update(state: Partial<CheckButtonState>) {
-        if (state.saved_user != null) {
-            this.saved_user = state.saved_user;
-            this.setColor();
-        }
     }
     remove() {
         this.container.parentElement?.removeChild(this.container);
@@ -389,7 +398,7 @@ class CheckButton implements SubmissionAction {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function checkButtonAction(submission: Submission) {
-    G_state_manager.setType(submission, 'waiting');
+    G_state_manager.setWaiting(submission);
     browser.runtime.sendMessage({
         action: 'background_remove_submission',
         site: G_site_info.site,
@@ -400,14 +409,15 @@ function checkButtonAction(submission: Submission) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-class DownloadButton implements SubmissionAction {
+class DownloadButton {
+    type = 'download' as const;
+
     info: SubmissionInfo;
     parent: HTMLElement;
     options: ContainerOptions;
 
     button: HTMLButtonElement;
     container: HTMLElement;
-    type: ButtonType = 'download';
 
     constructor(info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
         this.info = info;
@@ -566,8 +576,13 @@ async function downloadButtonAction(submission: Submission) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-class DownloadingButton implements SubmissionAction {
-    type: ButtonType = 'downloading';
+class DownloadingButton {
+    type = 'downloading' as const;
+    state: {
+        message: string;
+        width: number;
+        is_stoppable: boolean;
+    };
 
     info: SubmissionInfo;
     parent: HTMLElement;
@@ -580,6 +595,7 @@ class DownloadingButton implements SubmissionAction {
 
     constructor(info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
         this.info = info;
+        this.state = { message: '', width: 0, is_stoppable: true };
         this.parent = parent;
         this.options = options;
         const { container, shadow } = initalButtonContainer();
@@ -628,16 +644,12 @@ class DownloadingButton implements SubmissionAction {
     mouseoutEvent = () => {
         this.button.classList.add('invisible');
     };
-    update(state: Partial<DownloadingButtonState>) {
-        if (state.message != null) {
-            this.label.textContent = state.message;
-        }
-        if (state.width != null) {
-            this.bar.style.width = `${state.width}%`;
-        }
-        if (state.is_stoppable != null) {
-            this.button.classList.toggle('hide', !state.is_stoppable);
-        }
+    update(new_state: Partial<DownloadingButton['state']>) {
+        this.state = { ...this.state, ...new_state };
+
+        this.label.textContent = this.state.message;
+        this.bar.style.width = `${this.state.width}%`;
+        this.button.classList.toggle('hide', !this.state.is_stoppable);
     }
     remove() {
         this.parent.removeEventListener('mouseover', this.mouseoverEvent);
@@ -650,33 +662,36 @@ class DownloadingButton implements SubmissionAction {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function downloadingButtonAction(submission: Submission) {
-    G_state_manager.setType(submission, 'download');
+    G_state_manager.setDownload(submission);
     G_download_queue.removeDownload(submission);
     G_tool_tip.fade();
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-class ErrorButton implements SubmissionAction {
-    type: ButtonType = 'error';
+class ErrorButton {
+    type = 'error' as const;
+    state: {
+        message: string;
+    };
+
     info: SubmissionInfo;
     parent: HTMLElement;
     options: ContainerOptions;
 
     container: HTMLElement;
-    message: string;
 
     constructor(info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
         this.info = info;
+        this.state = { message: '' };
         this.parent = parent;
         this.options = options;
-        this.message = '';
         const { container, shadow } = initalButtonContainer();
 
         const button = document.createElement('button');
         button.setAttribute('class', 'action-button icon-error');
         button.addEventListener('mouseover', () => {
-            G_tool_tip.showError(button, this.message);
+            G_tool_tip.showError(button, this.state.message);
         });
         button.addEventListener('mouseout', () => {
             G_tool_tip.fade();
@@ -697,10 +712,8 @@ class ErrorButton implements SubmissionAction {
 
         this.container = container;
     }
-    update(state: Partial<ErrorButtonState>) {
-        if (state.message != null) {
-            this.message = state.message;
-        }
+    update(new_state: Partial<ErrorButton['state']>) {
+        this.state = { ...this.state, ...new_state };
     }
     remove() {
         this.container.parentElement?.removeChild(this.container);
@@ -710,15 +723,16 @@ class ErrorButton implements SubmissionAction {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 function errorButtonAction(submission: Submission) {
-    G_state_manager.setType(submission, 'download');
+    G_state_manager.setDownload(submission);
     G_info_bar.removeError(submission);
     G_tool_tip.fade();
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-class WaitingButton implements SubmissionAction {
-    type: ButtonType = 'waiting';
+class WaitingButton {
+    type = 'waiting' as const;
+
     info: SubmissionInfo;
     parent: HTMLElement;
     options: ContainerOptions;
@@ -760,14 +774,13 @@ class ProgressController {
         this.submission = submission;
     }
     message(message: string) {
-        G_state_manager.updateState(this.submission, 'downloading', { message });
+        G_state_manager.updateDownloading(this.submission, { message });
     }
-    width(percent: number) {
-        G_state_manager.updateState(this.submission, 'downloading', { width: percent });
+    set(message: string, percent: number) {
+        G_state_manager.updateDownloading(this.submission, { message, width: percent });
     }
     start(message: string) {
-        this.width(0);
-        this.message(message);
+        this.set(message, 0);
     }
     onOf(message: string, item: number, total: number) {
         const multiple = total > 1 ? ` ${item}/${total}` : '';
@@ -779,12 +792,10 @@ class ProgressController {
         const on_of = total > 1 ? `${index + 1}/${total} ` : '';
         const size = fileSize(bytes + loaded);
         if (!blob_total) {
-            this.width(inital_width + block);
-            this.message(`... ${on_of}${size}`);
+            this.set(`... ${on_of}${size}`, inital_width + block);
         } else {
             const percent = inital_width + block * (loaded / blob_total);
-            this.width(percent);
-            this.message(`${on_of}${size} ${Math.floor(percent)}%`);
+            this.set(`${on_of}${size} ${Math.floor(percent)}%`, percent);
         }
     }
 }
@@ -832,7 +843,7 @@ class DownloadQueue {
         this.in_progress += 1;
         const submission = this.queue.shift();
         if (submission) {
-            G_state_manager.updateState(submission, 'downloading', { is_stoppable: false });
+            G_state_manager.updateDownloading(submission, { is_stoppable: false });
             this.updateDownloadInfo();
             let retries = 0;
             while (true) {
@@ -843,19 +854,20 @@ class DownloadQueue {
                     if (result) {
                         G_info_bar.addSubmission(submission, result.files, result.user, result.title);
                     } else {
-                        G_state_manager.setType(submission, 'download');
+                        G_state_manager.setDownload(submission);
                     }
                     break;
                 } catch (error) {
-                    asLog('error', error);
+                    logError(error);
                     if (retries < G_options.retryCount) {
                         retries += 1;
                         progress.start(`Retrying: ${retries}`);
                         await timer(G_options.queueWait);
                         continue;
                     }
-                    G_state_manager.setType(submission, 'error', { message: `${error}` });
-                    G_info_bar.addError(submission, `${error}`);
+                    const message = `${error}`;
+                    G_state_manager.setError(submission, { message });
+                    G_info_bar.addError(submission, message);
                     break;
                 }
             }
@@ -866,7 +878,7 @@ class DownloadQueue {
     }
     updateDownloadInfo() {
         this.queue.forEach((submission, i) => {
-            G_state_manager.updateState(submission, 'downloading', { message: `Queued: ${i + 1}` });
+            G_state_manager.updateDownloading(submission, { message: `Queued: ${i + 1}` });
         });
         G_info_bar.setProgress(this.downloading, this.in_progress, this.queue.length);
     }
@@ -1045,7 +1057,7 @@ class InfoBar {
         this.e.errors_retry?.addEventListener('click', () => {
             for (const submission_manager of G_state_manager.submission_map.values()) {
                 if (submission_manager.type === 'error') {
-                    const submission = submission_manager.info.submission;
+                    const submission = submission_manager.submission_info.submission;
                     this.removeError(submission);
                     downloadButtonAction(submission);
                 }
@@ -1187,7 +1199,7 @@ class CheckLogCache {
     log(id: HTMLElement | string, message: string) {
         const cache_message = this.cache.get(id);
         if (cache_message !== message) {
-            asLog('debug', id, message);
+            logDebug(id, message);
             this.cache.set(id, message);
         }
     }

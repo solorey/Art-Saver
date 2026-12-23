@@ -184,7 +184,16 @@ function getItakuSubmissionData(submission: Submission, obj: any) {
     const title = obj.title;
     const description = obj.description.trim().replace(/\s+/g, ' ') ?? '';
 
-    const date_time = timeParse(obj.date_added);
+    const published = new Date(obj.date_added);
+
+    const tags: string[] = [];
+    for (const tag of obj.tags) {
+        tags.push(tag.name);
+        const syn = tag.synonymous_to;
+        if (syn && !tags.includes(syn)) {
+            tags.push(syn);
+        }
+    }
 
     const meta: ItakuSubmissionMeta = {
         site: itaku_info.site,
@@ -193,7 +202,9 @@ function getItakuSubmissionData(submission: Submission, obj: any) {
         submissionId: `${submission}`,
         title,
         description,
-        ...date_time,
+        published,
+        today: new Date(),
+        tags,
     };
 
     const info: SubmissionInfo = {
