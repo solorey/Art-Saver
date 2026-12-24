@@ -853,7 +853,7 @@ async function downloadBlob(blob: Blob, path: string, cookie_store?: string) {
     };
     if (cookie_store === 'firefox-private') {
         options.incognito = true;
-    } else {
+    } else if (browser.cookies) {
         options.cookieStoreId = cookie_store;
     }
     try {
