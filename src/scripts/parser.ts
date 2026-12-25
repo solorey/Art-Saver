@@ -217,8 +217,13 @@ function metaToString(meta: Meta, type?: TemplateType) {
     const value = metaValue(meta);
 
     switch (type) {
-        case 'path':
-            return sanitizePathComponent(`${value}`);
+        case 'path': {
+            let string_value = `${value}`;
+            if (G_options.replace) {
+                string_value = string_value.replace(/\s/g, '_');
+            }
+            return sanitizePathComponent(string_value);
+        }
         case 'json': {
             if (value == null) {
                 return 'undefined';
