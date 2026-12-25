@@ -145,13 +145,16 @@ type BackgroundMessage =
     | { action: 'background_revoke_object_url'; url: string }
     | { action: 'background_find_submission'; info: SubmissionInfo }
     | { action: 'background_add_submission'; info: SubmissionInfo }
+    | { action: 'background_set_submission_filtered'; info: SubmissionInfo; filtered: boolean }
+    | { action: 'background_is_submission_filtered'; info: SubmissionInfo }
     | { action: 'background_remove_user'; site: Site; user: User }
     | { action: 'background_remove_submission'; site: Site; submission: Submission }
     | { action: 'background_get_db_site_values'; site: Site }
+    | { action: 'background_get_filtered_site_values'; site: Site }
     | { action: 'background_get_db_user_values'; site: Site; user: User }
     | { action: 'background_get_db_json' }
-    | { action: 'background_set_db_json'; saved_json: Partial<JsonSaved> }
-    | { action: 'background_add_db_json'; saved_json: Partial<JsonSaved> }
+    | { action: 'background_set_db_json'; saved_json: JsonSavedFile }
+    | { action: 'background_add_db_json'; saved_json: JsonSavedFile }
     | { action: 'background_open_user_folder'; path: string }
     | { action: 'background_show_download'; id: number }
     | { action: 'background_setup_site'; site: Site };

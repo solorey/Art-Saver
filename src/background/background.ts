@@ -7,7 +7,7 @@ let G_db: IDBDatabase | undefined;
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function initializeDB() {
-    const request = indexedDB.open('MainDB');
+    const request = indexedDB.open('MainDB', 2);
     return new Promise<IDBDatabase>((resolve, reject) => {
         request.onerror = () => {
             reject('IndexedDB could not be initialized');
@@ -16,12 +16,18 @@ async function initializeDB() {
             resolve(request.result);
         };
         request.onupgradeneeded = () => {
-            const store = request.result.createObjectStore('submissions', {
-                keyPath: ['site', 'user', 'submission'],
-            });
-            store.createIndex('site', 'site', { unique: false });
-            store.createIndex('user', 'user', { unique: false });
-            store.createIndex('submission', 'submission', { unique: false });
+            const db = request.result;
+            // Keep excluded items separate so saved/downloaded submissions are unaffected.
+            for (const name of ['submissions', 'filtered']) {
+                if (!db.objectStoreNames.contains(name)) {
+                    const store = db.createObjectStore(name, {
+                        keyPath: ['site', 'user', 'submission'],
+                    });
+                    store.createIndex('site', 'site', { unique: false });
+                    store.createIndex('user', 'user', { unique: false });
+                    store.createIndex('submission', 'submission', { unique: false });
+                }
+            }
         };
     });
 }
@@ -96,6 +102,41 @@ async function removeSubmission(site: Site, submission: Submission) {
                 cursor.continue();
             }
         };
+    });
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+async function setSubmissionFiltered(info: SubmissionInfo, filtered: boolean) {
+    const transaction = (await getOrReconnectDB()).transaction('filtered', 'readwrite');
+    return await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => {
+            sendDBUpdate(info.site);
+            resolve();
+        };
+        transaction.onerror = () => {
+            reject('Could not update filtered submissions in IndexedDB');
+        };
+
+        const store = transaction.objectStore('filtered');
+        if (filtered) {
+            store.put(info);
+        } else {
+            store.delete([info.site, info.user, info.submission]);
+        }
+    });
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+async function isSubmissionFiltered(info: SubmissionInfo) {
+    const request = (await getOrReconnectDB())
+        .transaction('filtered', 'readonly')
+        .objectStore('filtered')
+        .get([info.site, info.user, info.submission]);
+    return await new Promise<boolean>((resolve, reject) => {
+        request.onerror = () => reject('Could not check filtered submission in IndexedDB');
+        request.onsuccess = () => resolve(Boolean(request.result));
     });
 }
 
@@ -186,6 +227,28 @@ async function getDBSiteValues(site: Site) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+async function getFilteredSiteValues(site: Site) {
+    const store = (await getOrReconnectDB()).transaction('filtered', 'readonly').objectStore('filtered');
+    const request: IDBRequest<SubmissionInfo[]> = store.index('site').getAll(site);
+    return await new Promise<{ users: User[]; submissions: Submission[] }>((resolve, reject) => {
+        request.onerror = () => reject('Could not get filtered submissions from IndexedDB');
+        request.onsuccess = () => {
+            const users = new Set<User>();
+            const submissions = new Set<Submission>();
+            for (const info of request.result) {
+                users.add(info.user);
+                submissions.add(info.submission);
+            }
+            resolve({
+                users: sortSiteUsers(site, [...users]),
+                submissions: sortSiteSubmissions(site, [...submissions]),
+            });
+        };
+    });
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
 async function getDBUserValues(site: Site, user: User) {
     const store = (await getOrReconnectDB()).transaction('submissions', 'readonly').objectStore('submissions');
     const request: IDBRequest<SubmissionInfo[]> = store.index('user').getAll(user);
@@ -209,8 +272,15 @@ async function getDBUserValues(site: Site, user: User) {
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 async function getDBAsJSON(site?: Site) {
+    return {
+        saved: await getDBStoreAsJSON('submissions', site),
+        filtered: await getDBStoreAsJSON('filtered', site),
+    };
+}
+
+async function getDBStoreAsJSON(store_name: 'submissions' | 'filtered', site?: Site) {
     const saved_json: Partial<JsonSaved> = {};
-    const store = (await getOrReconnectDB()).transaction('submissions', 'readonly').objectStore('submissions');
+    const store = (await getOrReconnectDB()).transaction(store_name, 'readonly').objectStore(store_name);
     let request: IDBRequest<SubmissionInfo[]>;
     if (site) {
         request = store.index('site').getAll(site);
@@ -269,9 +339,10 @@ function cleanJsonInfo(json_info: Partial<JsonSaved>) {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-async function setDBFromJSON(saved_json: Partial<JsonSaved>) {
-    saved_json = cleanJsonInfo(saved_json);
-    const transaction = (await getOrReconnectDB()).transaction('submissions', 'readwrite');
+async function setDBFromJSON(saved_file: JsonSavedFile) {
+    const saved_json = cleanJsonInfo(saved_file.saved ?? saved_file);
+    const filtered_json = cleanJsonInfo(saved_file.filtered ?? {});
+    const transaction = (await getOrReconnectDB()).transaction(['submissions', 'filtered'], 'readwrite');
     return await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => {
             for (const site of SITES) {
@@ -283,34 +354,33 @@ async function setDBFromJSON(saved_json: Partial<JsonSaved>) {
             reject('Could not set IndexedDB');
         };
 
-        const store = transaction.objectStore('submissions');
-        const request = store.clear();
-        request.onsuccess = () => {
-            for (const [site, info] of Object.entries(saved_json)) {
-                for (const [user, submissions] of Object.entries(info)) {
-                    if (submissions) {
-                        for (const submission of submissions) {
-                            store.add({ site, user, submission }).onerror = (event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                            };
-                        }
+        for (const [store_name, info] of [
+            ['submissions', saved_json],
+            ['filtered', filtered_json],
+        ] as const) {
+            const store = transaction.objectStore(store_name);
+            store.clear();
+            for (const [site, users] of Object.entries(info)) {
+                for (const [user, submissions] of Object.entries(users)) {
+                    for (const submission of submissions ?? []) {
+                        store.put({ site, user, submission });
                     }
                 }
             }
-        };
+        }
     });
 }
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-async function addDBFromJSON(saved_json: Partial<JsonSaved>) {
-    saved_json = cleanJsonInfo(saved_json);
-    const transaction = (await getOrReconnectDB()).transaction('submissions', 'readwrite');
+async function addDBFromJSON(saved_file: JsonSavedFile) {
+    const saved_json = cleanJsonInfo(saved_file.saved ?? saved_file);
+    const filtered_json = cleanJsonInfo(saved_file.filtered ?? {});
+    const transaction = (await getOrReconnectDB()).transaction(['submissions', 'filtered'], 'readwrite');
     return await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => {
             for (const site of SITES) {
-                if (site in saved_json) {
+                if (site in saved_json || site in filtered_json) {
                     sendDBUpdate(site);
                 }
             }
@@ -320,11 +390,14 @@ async function addDBFromJSON(saved_json: Partial<JsonSaved>) {
             reject('Could not add to IndexedDB');
         };
 
-        const store = transaction.objectStore('submissions');
-        for (const [site, info] of Object.entries(saved_json)) {
-            for (const [user, submissions] of Object.entries(info)) {
-                if (submissions) {
-                    for (const submission of submissions) {
+        for (const [store_name, info] of [
+            ['submissions', saved_json],
+            ['filtered', filtered_json],
+        ] as const) {
+            const store = transaction.objectStore(store_name);
+            for (const [site, users] of Object.entries(info)) {
+                for (const [user, submissions] of Object.entries(users)) {
+                    for (const submission of submissions ?? []) {
                         store.add({ site, user, submission }).onerror = (event) => {
                             event.preventDefault();
                             event.stopPropagation();
@@ -740,6 +813,12 @@ function backgroundMessageActions(message: BackgroundMessage, sender: Browser.Ru
         case 'background_add_submission':
             return addSubmission(message.info);
 
+        case 'background_set_submission_filtered':
+            return setSubmissionFiltered(message.info, message.filtered);
+
+        case 'background_is_submission_filtered':
+            return isSubmissionFiltered(message.info);
+
         case 'background_remove_user':
             return removeUser(message.site, message.user);
 
@@ -748,6 +827,9 @@ function backgroundMessageActions(message: BackgroundMessage, sender: Browser.Ru
 
         case 'background_get_db_site_values':
             return getDBSiteValues(message.site);
+
+        case 'background_get_filtered_site_values':
+            return getFilteredSiteValues(message.site);
 
         case 'background_get_db_user_values':
             return getDBUserValues(message.site, message.user);

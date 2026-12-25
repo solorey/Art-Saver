@@ -27,7 +27,7 @@ class UndoBar {
     handle?: number;
     start?: number;
     old_options?: Partial<JsonOptions>;
-    old_saved?: Partial<JsonSaved>;
+    old_saved?: JsonSavedFile;
     type?: 'options' | 'saved';
 
     constructor() {
@@ -754,6 +754,7 @@ class PermissionsForm {
 
 class TableSiteData {
     site: Site;
+    type: 'saved' | 'filtered';
     row: DocumentFragment;
     details_element: HTMLDetailsElement | null;
     users_stat: HTMLElement | null;
@@ -762,8 +763,9 @@ class TableSiteData {
     submissions_list?: SearchList;
     loading = false;
 
-    constructor(site: Site) {
+    constructor(site: Site, type: 'saved' | 'filtered') {
         this.site = site;
+        this.type = type;
         const row = cloneTemplate('#stats-row-template');
 
         row.querySelector('[data-site-label]')?.append(SITES_INFO[site].label);
@@ -814,7 +816,7 @@ class TableSiteData {
     async getValues() {
         this.loading = true;
         const values: Awaited<ReturnType<typeof getDBSiteValues>> = await browser.runtime.sendMessage({
-            action: 'background_get_db_site_values',
+            action: this.type === 'saved' ? 'background_get_db_site_values' : 'background_get_filtered_site_values',
             site: this.site,
         } as BackgroundMessage);
         this.setValues(values.users, values.submissions);
@@ -825,6 +827,7 @@ class TableSiteData {
 
 class SavedTable {
     table_data: Record<Site, TableSiteData>;
+    filtered_table_data: Record<Site, TableSiteData>;
     table_element?: HTMLElement | null;
     category_select?: HTMLSelectElement | null;
     search_input?: HTMLInputElement | null;
@@ -836,14 +839,20 @@ class SavedTable {
 
     constructor() {
         const table_data: Partial<Record<Site, TableSiteData>> = {};
+        const filtered_table_data: Partial<Record<Site, TableSiteData>> = {};
         const saved_table = document.querySelector<HTMLElement>('#saved-table');
+        const filtered_table = document.querySelector<HTMLElement>('#filtered-table');
         for (const site of SITES) {
-            const site_data = new TableSiteData(site);
+            const site_data = new TableSiteData(site, 'saved');
             saved_table?.append(site_data.row);
-
             table_data[site] = site_data;
+
+            const filtered_site_data = new TableSiteData(site, 'filtered');
+            filtered_table?.append(filtered_site_data.row);
+            filtered_table_data[site] = filtered_site_data;
         }
         this.table_data = table_data as Record<Site, TableSiteData>;
+        this.filtered_table_data = filtered_table_data as Record<Site, TableSiteData>;
 
         const search_box = document.querySelector<HTMLElement>('#search-table');
 
@@ -870,6 +879,10 @@ class SavedTable {
             this.showSearchActive();
             this.setSearch();
             for (const site_data of Object.values(this.table_data)) {
+                site_data.users_list?.setVirtualList();
+                site_data.submissions_list?.setVirtualList();
+            }
+            for (const site_data of Object.values(this.filtered_table_data)) {
                 site_data.users_list?.setVirtualList();
                 site_data.submissions_list?.setVirtualList();
             }
@@ -917,7 +930,7 @@ class SavedTable {
     showSearchActive() {
         const has_value = this.hasSearch();
         this.clear_button?.classList.toggle('hide', !has_value);
-        for (const site_data of Object.values(this.table_data)) {
+        for (const site_data of [...Object.values(this.table_data), ...Object.values(this.filtered_table_data)]) {
             for (const search_box of site_data.details_element?.querySelectorAll('[data-controls]') ?? []) {
                 search_box.classList.toggle('hide', has_value);
             }
@@ -931,41 +944,44 @@ class SavedTable {
         const match_whole = this.whole_flag?.checked ?? false;
         const use_regex = this.regex_flag?.checked ?? false;
 
-        const site_data = this.table_data[site];
         let max_results = 0;
         let row_height = 0;
         let default_height = 0;
-
-        const searchList = (list?: SearchList) => {
-            if (list) {
-                const result_values = searchValues(search, list.values, match_case, match_whole, use_regex, sort);
-                max_results = Math.max(max_results, result_values.length);
-                const vlist = list.virtual_list;
-                row_height = Math.max(vlist.row_height, row_height);
-                default_height = Math.max(vlist.default_height, default_height);
-                vlist.updateList(result_values);
+        for (const site_data of [this.table_data[site], this.filtered_table_data[site]]) {
+            max_results = 0;
+            row_height = 0;
+            default_height = 0;
+            const searchList = (list?: SearchList) => {
+                if (list) {
+                    const result_values = searchValues(search, list.values, match_case, match_whole, use_regex, sort);
+                    max_results = Math.max(max_results, result_values.length);
+                    const vlist = list.virtual_list;
+                    row_height = Math.max(vlist.row_height, row_height);
+                    default_height = Math.max(vlist.default_height, default_height);
+                    vlist.updateList(result_values);
+                }
+            };
+            const has_search = Boolean(search);
+            if (has_search && category === 'users') {
+                searchList(site_data.users_list);
+                site_data.submissions_list?.virtual_list.updateList([]);
+            } else if (has_search && category === 'submissions') {
+                searchList(site_data.submissions_list);
+                site_data.users_list?.virtual_list.updateList([]);
+            } else {
+                searchList(site_data.users_list);
+                searchList(site_data.submissions_list);
             }
-        };
-        const has_search = Boolean(search);
-        if (has_search && category === 'users') {
-            searchList(site_data.users_list);
-            site_data.submissions_list?.virtual_list.updateList([]);
-        } else if (has_search && category === 'submissions') {
-            searchList(site_data.submissions_list);
-            site_data.users_list?.virtual_list.updateList([]);
-        } else {
-            searchList(site_data.users_list);
-            searchList(site_data.submissions_list);
-        }
 
-        const has_results = max_results > 0;
-        const details = site_data.details_element;
-        if (details) {
-            details.toggleAttribute('open', has_search && has_results);
-            details.classList.toggle('hide', !has_results);
-            if (has_results) {
-                for (const list_box of details.querySelectorAll<HTMLElement>('[data-list]')) {
-                    list_box.style.blockSize = `${Math.min((max_results + 1) * row_height, default_height)}px`;
+            const has_results = max_results > 0;
+            const details = site_data.details_element;
+            if (details) {
+                details.toggleAttribute('open', has_search && has_results);
+                details.classList.toggle('hide', !has_results);
+                if (has_results) {
+                    for (const list_box of details.querySelectorAll<HTMLElement>('[data-list]')) {
+                        list_box.style.blockSize = `${Math.min((max_results + 1) * row_height, default_height)}px`;
+                    }
                 }
             }
         }
@@ -976,7 +992,7 @@ class SavedTable {
         }
     }
     async getSiteValues(site: Site) {
-        await this.table_data[site].getValues();
+        await Promise.all([this.table_data[site].getValues(), this.filtered_table_data[site].getValues()]);
     }
     async getValues() {
         this.showLoading();
@@ -984,10 +1000,14 @@ class SavedTable {
     }
     showLoading() {
         this.table_element?.classList.add('loading-screen');
+        document.querySelector('#filtered-table')?.classList.add('loading-screen');
     }
     checkLoading() {
-        if (Object.values(this.table_data).every((w) => !w.loading)) {
+        if (
+            [...Object.values(this.table_data), ...Object.values(this.filtered_table_data)].every((w) => !w.loading)
+        ) {
             this.table_element?.classList.remove('loading-screen');
+            document.querySelector('#filtered-table')?.classList.remove('loading-screen');
         }
     }
 }
@@ -1450,7 +1470,7 @@ document.querySelector('#export-list')?.addEventListener('click', async () => {
 
 document.querySelector('#reset-list')?.addEventListener('click', async () => {
     G_saved_table.showLoading();
-    await G_undo_bar.primeUndoSaved('Saved data has been reset');
+    await G_undo_bar.primeUndoSaved('Saved and filtered data have been reset');
     await browser.runtime.sendMessage({ action: 'background_set_db_json', saved_json: {} } as BackgroundMessage);
     G_undo_bar.show();
 });
@@ -1467,9 +1487,9 @@ document.querySelector<HTMLInputElement>('#saved-info')?.addEventListener('input
 
     G_saved_table.showLoading();
 
-    await G_undo_bar.primeUndoSaved('Saved data has been overwritten');
+    await G_undo_bar.primeUndoSaved('Saved and filtered data have been overwritten');
 
-    const saved_json = await getJSON<JsonSaved>(file);
+    const saved_json = await getJSON<JsonSavedFile>(file);
     await browser.runtime.sendMessage({
         action: 'background_set_db_json',
         saved_json,
@@ -1489,9 +1509,9 @@ document.querySelector<HTMLInputElement>('#add-info')?.addEventListener('input',
     file_label?.replaceChildren(file.name);
 
     G_saved_table.showLoading();
-    await G_undo_bar.primeUndoSaved('Saved data has been appended');
+    await G_undo_bar.primeUndoSaved('Saved and filtered data have been appended');
 
-    const saved_json = await getJSON<JsonSaved>(file);
+    const saved_json = await getJSON<JsonSavedFile>(file);
     await browser.runtime.sendMessage({
         action: 'background_add_db_json',
         saved_json,

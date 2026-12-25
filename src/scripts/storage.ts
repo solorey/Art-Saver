@@ -92,6 +92,10 @@ const savedKey = (s: Site) => `${s}_saved` as StorageSavedKey;
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 type JsonSaved = Record<Site, SavedValues>;
+type JsonSavedFile = Partial<JsonSaved> & {
+    saved?: Partial<JsonSaved>;
+    filtered?: Partial<JsonSaved>;
+};
 type StorageSaved = Record<StorageSavedKey, SavedValues>;
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

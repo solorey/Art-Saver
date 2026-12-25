@@ -146,12 +146,19 @@ class StateManager {
     addDownload(submission_info: SubmissionInfo, parent: HTMLElement, options: ContainerOptions) {
         return this.add(submission_info, { type: 'download' }, parent, options);
     }
+    addFilterButton(info: SubmissionInfo, parent: HTMLElement, filtered: boolean) {
+        const submission_group = this.submission_map.get(info.submission);
+        if (submission_group) {
+            submission_group.is_filtered = filtered;
+            submission_group.addFilterButton(parent);
+        }
+    }
     clean() {
         for (const [submission, submission_group] of this.submission_map.entries()) {
             submission_group.cleanButtons();
-            const no_buttons = submission_group.buttons.length === 0;
-            const is_check_or_download = ['check', 'download'].includes(submission_group.type);
-            if (no_buttons && is_check_or_download) {
+            const has_buttons = submission_group.buttons.length > 0;
+            if (!has_buttons) {
+                submission_group.filter_buttons.forEach((button) => button.remove());
                 this.submission_map.delete(submission);
             }
         }
@@ -204,7 +211,12 @@ class StateManager {
     }
     update(submission: Submission, button_info: UpdateButton) {
         const current_info = this.submission_map.get(submission)?.button_info;
-        if (current_info && current_info.type === button_info.type) {
+        if (
+            current_info &&
+            current_info.type === button_info.type &&
+            'state' in current_info &&
+            'state' in button_info
+        ) {
             current_info.state = {
                 ...current_info.state,
                 ...button_info.state,
@@ -223,12 +235,14 @@ class SubmissionManager {
     submission_info: SubmissionInfo;
     button_info: SetButton;
     buttons: ControlButton[] = [];
-    constructor(submission_info: SubmissionInfo, button_info: SetButton) {
+    filter_buttons: FilterButton[] = [];
+    is_filtered = false;
+    constructor(submission_info: SubmissionInfo, button_info: AddButton) {
         this.submission_info = submission_info;
         this.button_info = button_info;
     }
     addButton(parent: HTMLElement, options: ContainerOptions) {
-        let button;
+        let button: ControlButton;
         switch (this.button_info.type) {
             case 'check':
                 button = new CheckButton(this.submission_info, parent, options);
@@ -252,8 +266,20 @@ class SubmissionManager {
         this.buttons.push(button);
         return button;
     }
-    get type() {
-        return this.button_info.type;
+    addFilterButton(parent: HTMLElement) {
+        const filter_buttons: FilterButton[] = [];
+        for (const button of this.filter_buttons) {
+            if (!button.container.isConnected) {
+                button.remove();
+            } else {
+                filter_buttons.push(button);
+            }
+        }
+        this.filter_buttons = filter_buttons;
+        if (!this.filter_buttons.some((button) => button.parent === parent)) {
+            this.filter_buttons.push(new FilterButton(this.submission_info, parent, this.is_filtered));
+        }
+        this.updateButtons();
     }
     updateButtons() {
         const current_buttons = this.buttons;
@@ -261,7 +287,9 @@ class SubmissionManager {
         for (const button of current_buttons) {
             if (button.type === this.button_info.type) {
                 button.info = this.submission_info;
-                if ('update' in button && 'state' in this.button_info) {
+                if (button.type === 'download') {
+                    button.update({ filtered: this.is_filtered });
+                } else if ('update' in button && 'state' in this.button_info) {
                     button.update(this.button_info.state);
                 }
                 this.buttons.push(button);
@@ -270,10 +298,13 @@ class SubmissionManager {
                 this.addButton(button.parent, button.options);
             }
         }
+        for (const button of this.filter_buttons) {
+            button.setFiltered(this.is_filtered);
+        }
     }
     cleanButtons() {
         // clean disconnected nodes
-        const buttons = [];
+        const buttons: ControlButton[] = [];
         for (const button of this.buttons) {
             if (!button.container.isConnected) {
                 button.remove();
@@ -285,6 +316,15 @@ class SubmissionManager {
             buttons.push(button);
         }
         this.buttons = buttons;
+        const filter_buttons: FilterButton[] = [];
+        for (const button of this.filter_buttons) {
+            if (!button.container.isConnected) {
+                button.remove();
+            } else {
+                filter_buttons.push(button);
+            }
+        }
+        this.filter_buttons = filter_buttons;
     }
 }
 
@@ -387,6 +427,7 @@ class DownloadButton {
 
         const button = document.createElement('button');
         button.setAttribute('class', 'action-button icon-download');
+        button.title = 'Download this submission';
         button.classList.toggle('invisible', !parent.matches(':hover'));
 
         button.addEventListener('mouseover', () => {
@@ -422,6 +463,12 @@ class DownloadButton {
     mouseoutEvent = () => {
         this.button.classList.add('invisible');
     };
+    update(state: { filtered?: boolean }) {
+        this.button.disabled = Boolean(state.filtered);
+        this.button.title = state.filtered
+            ? 'This submission is filtered from downloads'
+            : 'Download this submission';
+    }
     remove() {
         this.parent.removeEventListener('mouseover', this.mouseoverEvent);
         this.parent.removeEventListener('mouseout', this.mouseoutEvent);
@@ -432,8 +479,102 @@ class DownloadButton {
 
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-function downloadButtonAction(submission: Submission) {
-    G_state_manager.setDownloading(submission, { width: 0, message: 'Starting download', is_stoppable: true });
+class FilterButton {
+    info: SubmissionInfo;
+    parent: HTMLElement;
+    button: HTMLButtonElement;
+    container: HTMLElement;
+
+    constructor(info: SubmissionInfo, parent: HTMLElement, filtered: boolean) {
+        this.info = info;
+        this.parent = parent;
+        const { container, shadow } = initalButtonContainer();
+        container.setAttribute('data-filter-button', '');
+        const button = document.createElement('button');
+        button.className = 'action-button icon-filter';
+        button.classList.toggle('invisible', !parent.matches(':hover'));
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const is_filtered = G_state_manager.submission_map.get(this.info.submission)?.is_filtered ?? false;
+            this.button.disabled = true;
+            filterButtonAction(this.info, !is_filtered).finally(() => {
+                this.button.disabled = false;
+            });
+        });
+        parent.addEventListener('mouseover', this.mouseoverEvent);
+        parent.addEventListener('mouseout', this.mouseoutEvent);
+        shadow.append(button);
+        parent.append(container);
+        this.button = button;
+        this.container = container;
+        this.setFiltered(filtered);
+    }
+    setFiltered(filtered: boolean) {
+        this.button.classList.toggle('icon-filtered', filtered);
+        this.button.classList.toggle('icon-filter', !filtered);
+        this.button.title = filtered
+            ? 'Remove this submission from the filtered list'
+            : 'Filter this submission from downloads';
+    }
+    mouseoverEvent = () => {
+        this.button.classList.remove('invisible');
+    };
+    mouseoutEvent = () => {
+        this.button.classList.add('invisible');
+    };
+    remove() {
+        this.parent.removeEventListener('mouseover', this.mouseoverEvent);
+        this.parent.removeEventListener('mouseout', this.mouseoutEvent);
+        this.container.remove();
+    }
+}
+
+async function filterButtonAction(info: SubmissionInfo, filtered: boolean) {
+    try {
+        await browser.runtime.sendMessage({
+            action: 'background_set_submission_filtered',
+            info,
+            filtered,
+        } as BackgroundMessage);
+    } catch (error) {
+        logError(error);
+        return;
+    }
+    const submission_group = G_state_manager.submission_map.get(info.submission);
+    if (submission_group) {
+        submission_group.is_filtered = filtered;
+        submission_group.updateButtons();
+    }
+}
+
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+async function downloadButtonAction(submission: Submission) {
+    const submission_group = G_state_manager.submission_map.get(submission);
+    if (!submission_group || submission_group.is_filtered) {
+        return;
+    }
+    let filtered: boolean;
+    try {
+        filtered = await browser.runtime.sendMessage({
+            action: 'background_is_submission_filtered',
+            info: submission_group.submission_info,
+        } as BackgroundMessage);
+    } catch (error) {
+        logError(error);
+        return;
+    }
+    if (filtered) {
+        submission_group.is_filtered = true;
+        submission_group.updateButtons();
+        return;
+    }
+    G_state_manager.setDownloading(submission, {
+        width: 0,
+        message: 'Starting download',
+        is_stoppable: true,
+    });
     G_download_queue.addDownload(submission);
     G_tool_tip.fade();
 }
@@ -920,7 +1061,7 @@ class InfoBar {
 
         this.e.errors_retry?.addEventListener('click', () => {
             for (const submission_manager of G_state_manager.submission_map.values()) {
-                if (submission_manager.type === 'error') {
+                if (submission_manager.button_info.type === 'error') {
                     const submission = submission_manager.submission_info.submission;
                     this.removeError(submission);
                     downloadButtonAction(submission);
